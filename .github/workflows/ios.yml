@@ -1,0 +1,49 @@
+# Builds and tests the iPhone app on a Mac, and puts pictures of it in the log and in an artifact.
+name: iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [ios/**, fixtures/**, .github/workflows/ios.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: brew install xcodegen && xcodegen
+      - name: Compile for the simulator
+        run: >
+          set -o pipefail; xcodebuild build -project TripSplit.xcodeproj -scheme TripSplit -derivedDataPath build/dd
+          -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
+          | grep -E "error:|warning: .*App/|BUILD" || exit 1
+      - name: Start the app on an iPhone and take pictures
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$id" build/dd/Build/Products/Debug-iphonesimulator/TripSplit.app
+          for screen in empty groups bills settle bill paywall; do
+            xcrun simctl terminate "$id" no.fillus.tripsplit 2>/dev/null || true
+            if [ $screen = empty ]; then unset SIMCTL_CHILD_DEMO; else export SIMCTL_CHILD_DEMO=$screen; fi
+            xcrun simctl launch "$id" no.fillus.tripsplit
+            sleep 7
+            xcrun simctl spawn "$id" launchctl list | grep no.fillus.tripsplit  # fails if the app has crashed
+            xcrun simctl io "$id" screenshot "build/$screen.png"
+            sips -s format jpeg -s formatOptions 50 -Z 900 "build/$screen.png" --out "build/$screen.jpg" >/dev/null
+            echo "PICTURE $screen $(base64 -i "build/$screen.jpg" | tr -d '\n')"
+          done
+      - name: Test the core, with Apple's text recognition
+        if: always()
+        run: swift test --package-path Core
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: screens
+          path: ios/build/*.png
+          retention-days: 7

@@ -1,0 +1,46 @@
+# XcodeGen makes TripSplit.xcodeproj from this file:  cd ios && xcodegen
+name: TripSplit
+options:
+  deploymentTarget: {iOS: "17.0"}
+  createIntermediateGroups: true
+packages:
+  TripSplitCore: {path: Core}
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  TripSplit:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: TripSplitCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: no.fillus.tripsplit
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: TripSplit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, th, nb]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: The camera scans your receipts. They are read on this device.
+        NSLocalNetworkUsageDescription: Only used when you connect to a TripSplit server on your own network.
+        NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
+        ITSAppUsesNonExemptEncryption: false
+schemes:
+  TripSplit:
+    build: {targets: {TripSplit: all}}
