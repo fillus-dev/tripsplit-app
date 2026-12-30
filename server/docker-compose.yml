@@ -1,0 +1,16 @@
+services:
+  tripsplit:
+    build: .
+    restart: unless-stopped
+    ports: ["4300:4300"]
+    env_file: .env
+    volumes: ["./data:/app/data"]
+
+  # Only with "docker compose --profile ollama up -d": open models that read receipts on your own machine.
+  ollama:
+    profiles: [ollama]
+    image: ollama/ollama
+    restart: unless-stopped
+    volumes: ["ollama:/root/.ollama"]
+volumes:
+  ollama:

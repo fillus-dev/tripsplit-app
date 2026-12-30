@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- TripSplit: a receipt torn in two -->
+  <rect width="512" height="512" fill="#1F5EFF"/>
+  <g transform="translate(-6 -4)">
+    <path fill="#FFFFFF" d="M146 128Q146 106 168 106H250V392L237 410L224 392L211 410L198 392L185 410L172 392L159 410L146 392Z"/>
+    <g stroke="#1F5EFF" stroke-width="18" stroke-linecap="round">
+      <path d="M184 172H236M184 222H236M184 272H222"/>
+    </g>
+  </g>
+  <g transform="translate(14 18)">
+    <path fill="#CFDCFF" d="M262 106H344Q366 106 366 128V392L353 410L340 392L327 410L314 392L301 410L288 392L275 410L262 392Z"/>
+    <g stroke="#1F5EFF" stroke-width="18" stroke-linecap="round">
+      <path d="M276 172H328M276 222H328M276 272H300"/>
+    </g>
+  </g>
+</svg>

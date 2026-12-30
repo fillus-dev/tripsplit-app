@@ -1,0 +1,82 @@
+[
+ {
+  "name": "no-grocery",
+  "hint": "NOK",
+  "text": "FJORD MAT\nStorgata 1, 0001 Oslo\nOrg.nr 999 999 999\n28.12.2026 17:42\n--------------------\nMELK LETT 1L            21,90\nBRØD GROVT              38,50\n2 x 24,90\nOST HVIT 500G           49,80\nPANT 1,5L                3,00\nRABATT OST             -10,00\n--------------------\nTOTALT                 103,20\nBANKKORT               103,20\nMVA 15%                 13,46"
+ },
+ {
+  "name": "sv-grocery",
+  "hint": "SEK",
+  "text": "SKOGENS LIVS\n2026-12-20 09:15\n================\nKAFFE MALET          74,95\nMJÖLK 1L\n2st*18,50 37,00\nBANAN 0,85 x 24,95   21,21\nSMÖR 500G            59,90\nKAMPANJ SMÖR        -10,00\n================\nTOTAL SEK           183,06"
+ },
+ {
+  "name": "en-restaurant",
+  "hint": "EUR",
+  "text": "HARBOUR KITCHEN\nTable 7\n12/11/2026 20:05\nFish soup 14.50\nLamb stew 24.00\nHouse wine 7.50\nTip 4.00\nTotal 50.00\nVISA 50.00"
+ },
+ {
+  "name": "th-restaurant",
+  "hint": "THB",
+  "text": "ครัวริมน้ำ\n01/12/2026 18:30\nส้มตำไทย 80.00\nต้มยำกุ้ง 250.00\nข้าวเปล่า 30.00\nน้ำเปล่า 20.00\nยอดรวม 380.00 บาท"
+ },
+ {
+  "name": "jp-shop",
+  "hint": "JPY",
+  "text": "みなと商店\n2026/12/03 12:01\nおにぎり ¥150\nお茶 ¥130\n弁当 ¥1,280\n合計 ¥1,560"
+ },
+ {
+  "name": "thousands",
+  "hint": "NOK",
+  "text": "BILUTLEIE NORD\n05.12.2026\nLeiebil 3 dager 2 071,55\nForsikring 1.412,78\nTotal 3 484,33"
+ },
+ {
+  "name": "missing-line",
+  "hint": "NOK",
+  "text": "LILLE KAFE\n14:20\nKaffe 45,00\nBolle 38,00\nSum 128,00"
+ },
+ {
+  "name": "price-less-line",
+  "hint": "NOK",
+  "text": "BYBUTIKKEN\n------------------\nEPLER 25,00\nPÆRER\nDRUER 30,00\nTotalt 55,00"
+ },
+ {
+  "name": "tilted",
+  "hint": "NOK",
+  "text": "HJØRNET\n------------------\nTOMATER 15,00\nAGURK\nPAPRIKA 20,00\nSALAT 30,00\nLAVPRIS 25,00\nTotalt 90,00"
+ },
+ {
+  "name": "first-half",
+  "hint": "NOK",
+  "text": "STORMARKED\nMEL 20,00\nSUKKER 25,00"
+ },
+ {
+  "name": "nothing",
+  "hint": "NOK",
+  "text": "hello"
+ },
+ {
+  "name": "us-diner",
+  "hint": "USD",
+  "text": "BLUE ROAD DINER\n12/25/2026 1:05 PM\nBurger $14.50\nCoffee $3.75\nCatering tray $1,250.00\nSubtotal $1,268.25\nTax $101.46\nTotal $1,369.71\nVisa $1,369.71"
+ },
+ {
+  "name": "de-cafe",
+  "hint": "EUR",
+  "text": "CAFE AM PLATZ\n03.11.2026 15:20\nKaffee 3,20\nKuchen 4,80\nMwSt 19% 1,28\nSumme 8,00 EUR"
+ },
+ {
+  "name": "no-to-pay",
+  "hint": "NOK",
+  "text": "BYENS GRILL\nkl. 19.45\nPizza 189,00\nBrus 45,00\nMellomsum 234,00\nÅ betale 234,00"
+ },
+ {
+  "name": "th-baht",
+  "hint": "NOK",
+  "text": "ตลาดเช้า\nกาแฟเย็น 45.00 บาท\nโจ๊กหมู ฿60.00\nรวมทั้งสิ้น ฿105.00\nเงินสด 200.00\nเงินทอน 95.00"
+ },
+ {
+  "name": "minus-behind",
+  "hint": "NOK",
+  "text": "NABOBUTIKKEN\nJORDBÆR 40,00\nRABATT 10,00-\nIS 25,00 -\nTotalt 55,00"
+ }
+]

@@ -1,0 +1,39 @@
+[
+ {
+  "texts": [
+   "SHOP A\nMILK 20,00\nBREAD 30,00",
+   "BREAD 30,00\nCHEESE 80,00\nTOTAL 130,00",
+   "SHOP B\nTEA 40,00\nTOTAL 40,00"
+  ],
+  "want": [
+   {
+    "photos": [
+     1,
+     2
+    ],
+    "text": "SHOP A\nMILK 20,00\nBREAD 30,00\nBREAD 30,00\nCHEESE 80,00\nTOTAL 130,00"
+   },
+   {
+    "photos": [
+     3
+    ],
+    "text": "SHOP B\nTEA 40,00\nTOTAL 40,00"
+   }
+  ]
+ },
+ {
+  "texts": [
+   "SHOP A\nMILK 20,00\nBREAD 30,00\nEGGS 45,00",
+   "BREAD 30,00\nEGGS 45,00\nCHEESE 80,00\nTOTAL 175,00"
+  ],
+  "want": [
+   {
+    "photos": [
+     1,
+     2
+    ],
+    "text": "SHOP A\nMILK 20,00\nBREAD 30,00\nEGGS 45,00\nCHEESE 80,00\nTOTAL 175,00"
+   }
+  ]
+ }
+]
