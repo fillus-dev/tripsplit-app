@@ -1,6 +1,9 @@
 # Changelog
 
 ## 2026-12-30
+- iPhone app: groups on the phone or on a server, five ways to split, reading receipts on the phone, settling, shopping, plans. English, Thai and Norwegian.
+- Five free readings a month, and a monthly subscription for unlimited (`no.fillus.tripsplit.unlimited.monthly`). Not yet made in App Store Connect, so buying is untested.
+- Workflow `ios.yml` builds the app on a Mac, tests the reader with drawn receipts and takes pictures.
 - First version of this repository: the server without anything personal, and the start of the iPhone app.
 - The receipt reader is a choice (`AI_PROVIDER`: off, ollama, openai, anthropic) and off by default.
 - The reader understands more receipts: `1,250.00`, `$` in front, `10,00-` as a discount, Thai totals, American dates, AM and PM, prices on the line below the name.
