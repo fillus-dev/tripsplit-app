@@ -6,7 +6,7 @@
   "workers_dev": false,
   "routes": [{ "pattern": "split.fillus.no", "custom_domain": true }],
   "assets": { "directory": "public" },
-  "d1_databases": [{ "binding": "DB", "database_name": "fillsplit", "database_id": "" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "fillsplit", "database_id": "511c251d-60bb-4f1e-bfac-50d295adcefe" }],
   "ratelimits": [
     { "name": "CALLS", "namespace_id": "7401", "simple": { "limit": 240, "period": 60 } },
     { "name": "NEW", "namespace_id": "7402", "simple": { "limit": 10, "period": 60 } },
