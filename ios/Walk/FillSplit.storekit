@@ -1,0 +1,33 @@
+{
+  "identifier" : "F1115E17",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : { "_locale" : "en_US", "_storefront" : "NOR" },
+  "subscriptionGroups" : [
+    {
+      "id" : "22786033",
+      "localizations" : [],
+      "name" : "FillSplit Unlimited",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "29",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "F1115E18",
+          "introductoryOffer" : null,
+          "localizations" : [
+            { "description" : "Read as many receipts as you like", "displayName" : "Unlimited monthly", "locale" : "en_US" }
+          ],
+          "productID" : "no.fillus.fillsplit.unlimited.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Unlimited monthly",
+          "subscriptionGroupID" : "22786033",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : { "major" : 3, "minor" : 0 }
+}

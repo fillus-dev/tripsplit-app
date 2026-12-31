@@ -70,7 +70,9 @@ targets:
   Walk:
     type: bundle.ui-testing
     platform: iOS
-    sources: [Walk]
+    sources:
+      - {path: Walk, excludes: ["*.storekit"]}
+      - {path: Walk/FillSplit.storekit, buildPhase: resources}  # a pretend App Store, so that the subscription can be tried
     dependencies:
       - target: FillSplit
     settings:

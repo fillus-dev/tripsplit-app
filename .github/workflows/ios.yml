@@ -111,8 +111,15 @@ jobs:
           xcodebuild test -project FillSplit.xcodeproj -scheme FillSplit -derivedDataPath build/dd -resultBundlePath build/walk.xcresult \
             -destination "id=$id" ${only[@]+"${only[@]}"} CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual | grep -E "error:|Test Case|TEST|t = .*(Tap|Find)" || exit 1
       - if: always()
+        run: xcrun xcresulttool export attachments --path build/walk.xcresult --output-path build/pictures || true
+      - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
-        with: {name: walk, path: ios/build/walk.xcresult, retention-days: 7}
+        with:
+          name: walk
+          path: |
+            ios/build/walk.xcresult
+            ios/build/pictures
+          retention-days: 7
   release:
     # Waits for whatever was chosen above, and does not send when that failed.
     needs: [test, pictures, walk]
