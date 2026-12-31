@@ -1,6 +1,11 @@
 # Changelog
 
 ## 2026-12-31
+- **Groups can be shared with friends**: iPhones use the app, other phones open the link in the browser (`relay/public`). Everybody sees and changes the same group. It is encrypted on the phone, the key is only in the link, and the relay (`relay/`, Cloudflare Workers and D1) stores what it cannot read. "Change the link" encrypts everything again with a new key.
+- **Notifications** about new and changed bills, payments and reminders, on iPhones (through Apple) and in browsers (Web Push), with a choice of which ones. The relay does not see what they say.
+- `PRIVACY.md` and `SECURITY.md` say what the relay stores and for how long. `README.md` says how to run your own.
+- The app is built with Xcode 27, which Apple asks for from April 2027. The core is tested on `macos-26`, because Apple's text recognition gives `CRImageReaderError` 9 on GitHub's `xcode-27` machine.
+- Tested: sharing, joining, editing at the same time and changing the link against a relay on the same machine, and Web Push in Chrome on a PC. Not tested: Cloudflare, notifications from Apple, a real iPhone or Android phone. The relay is not running anywhere yet.
 - **The iPhone app has its own look**, the one of the website: own colours, headline letters (Anuphan), cards, bottom bar and a bill in steps, light and dark (`ios/App/Theme.swift` and all screens).
 - **Eight more languages**: Swedish, Danish, German, French, Spanish, Portuguese, Japanese and Chinese, one file each in `ios/App/Languages`, and a choice in Settings. `ios/check-languages.py` finds missing texts. Written by an AI, not yet read by native speakers. New currency: BRL.
 - **Receipts that bend in the hand**: names got the price of the line next to them, because one slope was used for the whole photo. Now every price follows the slope of the text around it (`ReceiptLayout.swift`), and a faint "100 50" is read as 100.50. A price that lands on an "Antall:" or "Rabatt:" line goes to the item above, also on the server.
