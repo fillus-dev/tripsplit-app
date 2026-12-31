@@ -6,8 +6,8 @@ const fixture = f => JSON.parse(fs.readFileSync(path.join(__dirname, '../../fixt
 
 test('the reader still gives the answers the app is tested with', () => {
   for (const r of fixture('receipts.json')) {
-    const got = ai.parseReceipt(r.text, r.hint);
-    assert.deepEqual({ ...got }, r.want, r.name);
+    const { lost, ...got } = ai.parseReceipt(r.text, r.hint);
+    assert.deepEqual({ ...got, ...(lost.length ? { lost } : {}) }, r.want, r.name);
   }
   for (const g of fixture('groups.json')) assert.deepEqual(ai.groupPhotos(g.texts, 'NOK'), g.want);
 });

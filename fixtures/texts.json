@@ -193,5 +193,15 @@
   "name": "th-tone-marks",
   "hint": "THB",
   "text": "ร้านครัวบ้านสวน\n28/12/2026 18:30\nข้าวผัดกุ้ง  120.00\nต้มยำทะเล  180.00\nรวมทังสิน  300.00\nเงินสด  500.00\nเงินทอน  200.00"
+ },
+ {
+  "name": "no-price-one-line-up",
+  "hint": "NOK",
+  "text": "FJORD BUTIKK\nVARE  MVA%  SUM\nSJOKOLADE M/ NOTTER  99,80\n2 stk á  49,90 kr  15  49,90\nSJOKOLADE 200 G MELK\n3 for 90  59,70-\nSÅPE 750 ML  49,90\nÅ BETALE  139,90"
+ },
+ {
+  "name": "no-price-not-read",
+  "hint": "NOK",
+  "text": "FJORD BUTIKK\nMELK LETT 1L  21,90\nBRØD GROVT  38,50\nOST HVIT 500G\nKAFFE  54,90\nEPLER  25,00\nTOTALT  230,10\nBANKKORT  230,10"
  }
 ]

@@ -45,7 +45,9 @@ extension ScannedReceipt {
             var best: (rows: ClosedRange<Int>, score: Double)?
             let exact = rows.indices.dropFirst(from).filter { amounts[$0].contains(abs(item.price)) }
             // A corrected price is not on the photo as such: "58,97" for 59,97.
-            for r in exact.isEmpty ? rows.indices.dropFirst(from).filter({ amounts[$0].contains { Self.lookAlike($0, abs(item.price)) } }) : exact {
+            let may = item.price == 0 ? rows.indices.dropFirst(from).filter { !name.isDisjoint(with: words[$0]) }
+                : exact.isEmpty ? rows.indices.dropFirst(from).filter { amounts[$0].contains { Self.lookAlike($0, abs(item.price)) } } : exact
+            for r in may {
                 // The name can start some lines above the price, but not before the price of the item above.
                 var missing = name.subtracting(words[r]), top = r
                 for k in stride(from: r - 1, through: max(from, r - 3), by: -1) where !missing.isDisjoint(with: words[k]) && rows[k].spot.photo == rows[r].spot.photo {
@@ -55,6 +57,13 @@ extension ScannedReceipt {
                 if share < 0.4 && r - from > 4 { continue }
                 let score = share - 0.02 * Double(r - from)
                 if score > best?.score ?? -.infinity { best = (top...r, score) }
+            }
+            // The price can have landed on the line above the name.
+            if item.price != 0 {
+                for r in rows.indices.dropFirst(from + 1) where amounts[r - 1].contains(abs(item.price)) && !Self.anyPrice.hits(rows[r].text) && rows[r].spot.photo == rows[r - 1].spot.photo {
+                    let share = name.isEmpty ? 0 : Double(name.intersection(words[r]).count) / Double(name.count), score = share - 0.02 * Double(r - from)
+                    if share > 0.6, score > best?.score ?? -.infinity { best = (r - 1...r, score) }
+                }
             }
             found.append(best?.rows)
             if let best { from = best.rows.upperBound + 1 }
@@ -68,12 +77,20 @@ extension ScannedReceipt {
         likeTheOthers(found, rows)
 
         let sum = items.reduce(0) { $0 + $1.price }
-        guard !items.isEmpty, total != sum else { return }
+        guard !items.isEmpty else { return }
+        if total == sum { return dropBlanks() }
         // The amount paid is printed several times: the total, the payment, the VAT table. What is there twice, or what the VAT table adds up to, is sure.
         let tail = Array(rows[from...]), vat = tail.compactMap { ReceiptParser.vatRow($0.text) }, whole = vat.reduce(0, +)
         func sure(_ t: Int) -> Bool { t > 0 && (whole == t || (whole == 2 * t && vat.contains(t)) || tail.count { ReceiptParser.amounts(in: $0.text).contains(t) } > 1) }
         let seen = tail.reduce(into: Set(vat + [whole])) { $0.formUnion(ReceiptParser.amounts(in: $1.text)) }.filter { $0 != total && sure($0) }
-        if seen.contains(sum) { total = sum; return }
+        if seen.contains(sum) { total = sum; return dropBlanks() }
+        let blank = items.indices.filter { items[$0].price == 0 }
+        if let total, total < sum { found = zip(items, found).filter { $0.0.price != 0 }.map(\.1); dropBlanks() } else if !blank.isEmpty {
+            // The price of the only name without one is what is missing, when nearly everything else was read.
+            if blank.count == 1, items.count > 3, let total, total - sum < sum, sure(total) { items[blank[0]].price = total - sum }
+            unsure.formUnion(blank)
+            return
+        }
 
         for t in [total].compactMap({ $0 }) + seen.sorted(by: { abs($0 - sum) < abs($1 - sum) }) {
             let gap = t - sum
@@ -98,6 +115,15 @@ extension ScannedReceipt {
             if let f = found[i], rows[f.upperBound].parts.contains(where: { $0.faint && ReceiptParser.amounts(in: $0.text).contains(abs(item.price)) }) { unsure.insert(i) }
         }
     }
+
+    /// Nothing is missing, so names without a price are no items.
+    private mutating func dropBlanks() {
+        let keep = items.indices.filter { items[$0].price != 0 }
+        guard keep.count < items.count else { return }
+        unsure = Set(keep.enumerated().filter { unsure.contains($0.element) }.map(\.offset))
+        spots = keep.map { spots[$0] }; items = keep.map { items[$0] }
+    }
+    private static let anyPrice = Rx(#"\d[.,]\d{2}(?!\d)"#)
 
     /// "EEVITAL SHAMPOO" above "ELVITAL BALSAM": the same brand, read in two ways. Corrected when the same ink can also be read like the other line, otherwise marked.
     private mutating func likeTheOthers(_ found: [ClosedRange<Int>?], _ rows: [ReceiptRow]) {

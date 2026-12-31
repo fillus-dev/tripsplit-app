@@ -27,6 +27,7 @@ const BEHIND = /\s+(?:0|12|15|25)\s?%$|\s{2,}\d+[.,]\d{2}\s*kr\s?\/\s?(?:stk?|kg
 const COUNT_LINE = /^antall\s*:/i;
 const IN_BRACKETS = /^\(\s*\d+(?:[.,]\d+)?\s*[x×*].*\)$/i;   // "(1 x 19,90)"
 const TIMES = /^\s*(\d+)\s*(?:st|stk|pcs)?\s*[x×*]\s*(\d+[.,]\d{2})(?!\d)/i;
+const COUNTED = /^\s*(\d+)\s*(?:st|stk|pcs)?\s*[x×*aáàâ@]\s*(\d+[.,]\d{2})\s/i;   // "2 stk á 49,90 kr  99,80"
 const MIX = /^su[mn]\s+[mn]ix(?![\p{L}\p{N}])/iu;   // the price of a group of lines whose own prices are in brackets
 const PAY = word('bank|bank\\s?axept|kort|kort\\s?betaling|betalingsterminal|vipps|swish|bankkort|card|visa|mastercard|amex|cash|kontant');
 const TIP = /^\s*(tips?|driks)\s*:?\s*$/i;
@@ -78,6 +79,8 @@ function parseReceipt(text, currencyHint) {
   let open = [];       // names without a price since the last item
   let held = [];       // prices on a line of their own, printed before their name
   let next = null;     // what a price on a line of its own is after "Total" or "VAT"
+  const lost = new Set();   // the names that never got a price
+  let slipped = null;   // a price that was printed on the next line, but landed on the one above
   let label = null;    // "TILBUD VITAMILK Soy milk": a promo label, or the first half of a name
   let first = null, joins = 0;   // what may be the first half of the first name, and how often this receipt breaks its names
   let vatColumn = false, vat = [], card = [];   // the VAT table and the payment, for when the line with the total was not read
@@ -95,7 +98,9 @@ function parseReceipt(text, currencyHint) {
     items.push({ name, price, alt: alt ? toNum(alt[1]) : times && oneDigit(times, price) ? times : undefined, above: above && above.orphan && above.name.length >= 20 ? above : undefined });
     last = next = twice = null; open = []; counted = false;
   };
+  const wait = o => { orphan = o; orphans++; open.push(o); lost.add(o); };
   const found = o => {   // it has a price after all
+    lost.delete(o);
     if (o.orphan) orphans--;
     if (orphan === o) orphan = null;
     if (o.front && !items.length) first = o.front;
@@ -111,11 +116,15 @@ function parseReceipt(text, currencyHint) {
     const inside = firstSep >= 0 ? idx > firstSep : items.length > 0;   // in the item area, after the header line
     if (label && label.idx === idx - 1 && CONTINUES.test(line)) {
       last = { ...label, at: items.length, orphan: inside };
-      if (inside) { orphan = last; orphans++; open.push(last); }
+      if (inside) wait(last);
     }
     if (QTY_ONLY.test(raw) && !PACK.test(line)) {   // "2st*18,50 37,00": the price of the line above when that had none, otherwise only a detail
       const t = !zeroDec && raw.match(TIMES);   // "3 * 19,99  58,97" is 59,97
       if (m && last) { found(last); add(last.name, amount(m), null, last.above, t ? cents(t[1] * toNum(t[2])) / 100 : null); }
+      else if (m && !zeroDec && items.length) {   // "CHOCOLATE 99,80", "2 stk á 49,90 kr  49,90", "BREAD": the 99,80 was for these two, so the 49,90 is for the bread
+        const c = line.match(COUNTED), before = cents(items[items.length - 1].price);
+        if (c && cents(c[1] * toNum(c[2])) === before && cents(amount(m)) !== before && line.slice(0, m.index).includes(c[2])) slipped = { price: amount(m), idx };
+      }
       continue;
     }
     if (VAT_COLUMN.test(line)) vatColumn = true;
@@ -128,6 +137,7 @@ function parseReceipt(text, currencyHint) {
       if (PROMO.test(line) && line.length <= 40 && /\p{L}{3}/u.test(line.replace(PROMO, '')) && !line.includes('%')) label = { name: line, idx };
       if (line.length > 40 || PROMO.test(line) || /^(rabatter|discounts?)\s*$/i.test(line) || (items.length && line.length < 2)) continue;
       next = null; counted = false;
+      if (slipped && slipped.idx === idx - 1) { add(line, slipped.price); continue; }
       if (inside && held.length) { add(line, held.shift()); continue; }
       // "Antall: 2 stk 100,50" was nobody's price: from there on every price landed one line too high, down to this name without one.
       const slip = items.findIndex(i => COUNT_LINE.test(i.name));
@@ -142,7 +152,7 @@ function parseReceipt(text, currencyHint) {
         continue;
       }
       last = { name: line, at: items.length, idx, orphan: inside, above: near, front: near && !inside && goesOn(line, near) ? near.name : null };
-      if (inside) { orphan = last; orphans++; open.push(last); }
+      if (inside) wait(last);
       continue;
     }
     let price = amount(m);
@@ -228,9 +238,10 @@ function parseReceipt(text, currencyHint) {
   // All prices are there, so a long line without one is the first half of the name below it.
   if (total !== null && sum() === cents(total)) items.forEach(i => { if (i.above) { i.name = i.above.name + ' ' + i.name; orphans--; } });
   items.forEach(i => { delete i.alt; delete i.above; });
+  const ok = total !== null && items.length > 0 && sum() === cents(total);
   return {
     items, total, sum: sum() / 100, currency, orphans,
-    ok: total !== null && items.length > 0 && sum() === cents(total),
+    ok, lost: ok || !items.length ? [] : [...lost].filter(o => o.at < items.length + (total === null ? 0 : 1)).map(o => ({ name: capitals(o.name.replace(BEHIND, '') || o.name), at: o.at })),   // so that a person can add the price
     ...detectWhen(text),
     store: detectStore(text),
   };

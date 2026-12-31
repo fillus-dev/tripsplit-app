@@ -101,6 +101,7 @@
     if (!p.items.length && p.total === null) return null;
     const cents = v => Math.round(v * 100);
     const r = { items: p.items.map(i => ({ name: i.name, price: cents(i.price), unsure: false })), total: p.total === null ? null : cents(p.total), currency: p.currency, date: p.date, time: p.time, store: p.store, category: Receipt.storeCategory(p.store), check: !p.ok || p.orphans > 0 };
+    [...p.lost].reverse().forEach(o => r.items.splice(o.at, 0, { name: o.name, price: 0, unsure: false }));   // names without a price stay on the list
     locate(r, lines);
     return r;
   }
@@ -112,7 +113,7 @@
       const name = words(item.name), price = Math.abs(item.price), after = lines.map((_, i) => i).slice(from), exact = after.filter(i => amounts[i].has(price));
       let best = null, score = -Infinity;
       // A corrected price is not on the photo as such: "58,97" for 59,97.
-      for (const i of exact.length ? exact : after.filter(i => [...amounts[i]].some(a => lookAlike(a, price)))) {
+      for (const i of !price ? after.filter(i => [...name].some(w => said[i].has(w))) : exact.length ? exact : after.filter(i => [...amounts[i]].some(a => lookAlike(a, price)))) {
         // The name can start some lines above the price, but not before the price of the item above.
         const missing = new Set([...name].filter(w => !said[i].has(w)));
         let top = i;
@@ -120,6 +121,11 @@
         const share = name.size ? 1 - missing.size / name.size : 0, s = share - 0.02 * (i - from);
         if (share < 0.4 && i - from > 4) continue;
         if (s > score) { best = [top, i]; score = s; }
+      }
+      // The price can have landed on the line above the name.
+      if (price) for (const i of after.slice(1)) if (amounts[i - 1].has(price) && !/\d[.,]\d{2}(?!\d)/.test(lines[i].text)) {
+        const share = name.size ? [...name].filter(w => said[i].has(w)).length / name.size : 0, s = share - 0.02 * (i - from);
+        if (share > 0.6 && s > score) { best = [i - 1, i]; score = s; }
       }
       found.push(best);
       if (best) from = best[1] + 1;
@@ -137,7 +143,16 @@
     const tail = lines.slice(from).map(l => l.text), vat = tail.map(Receipt.vatRow).filter(v => v !== null), all = vat.reduce((a, b) => a + b, 0), told = tail.map(Receipt.amountsIn);
     const sure = t => t > 0 && (all === t || (all === 2 * t && vat.includes(t)) || told.filter(a => a.has(t)).length > 1);
     const seen = [...new Set([...vat, all, ...told.flatMap(a => [...a])])].filter(t => t !== r.total && sure(t));
-    if (seen.includes(sum)) { r.total = sum; return; }
+    const blank = r.items.filter(i => !i.price), more = r.total !== null && r.total <= sum;
+    if (seen.includes(sum)) r.total = sum;
+    if (r.total === sum || more) r.items = r.items.filter(i => i.price);   // nothing is missing, so these are no items
+    if (r.total === sum) return;
+    if (blank.length && !more) {
+      // The price of the only name without one is what is missing, when nearly everything else was read.
+      if (blank.length === 1 && r.items.length > 3 && r.total - sum < sum && sure(r.total)) blank[0].price = r.total - sum;
+      blank.forEach(i => { i.unsure = true; });
+      return;
+    }
     // One digit was taken for another that looks like it. Believed when exactly one change makes the receipt add up.
     for (const t of [...(r.total === null ? [] : [r.total]), ...seen.sort((a, b) => Math.abs(a - sum) - Math.abs(b - sum))]) {
       const fits = sure(t) ? r.items.filter(i => lookAlike(i.price, i.price + t - sum)) : [];

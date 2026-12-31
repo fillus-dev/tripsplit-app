@@ -103,10 +103,19 @@ final class CoreTests: XCTestCase {
         let r = try await located(["KIOSK", "KAFFE  30,00", "BOLLE  25,00", "KAFFE  30,00", "TOTALT  85,00"])
         XCTAssertEqual(r.spots.map { $0?.y }, [1, 2, 3]); XCTAssertEqual(r.unsure, [])
     }
+    func testKeepsANameWithoutAPrice() async throws {
+        let shop = ["FJORD BUTIKK", "MELK LETT 1L  21,90", "BRØD GROVT  38,50", "OST HVIT 500G", "KAFFE  54,90", "EPLER  25,00", "TOTALT  230,10"]
+        let one = try await located(shop + ["BANKKORT  230,10"])
+        XCTAssertEqual(one.items.map(\.price), [2190, 3850, 8980, 5490, 2500]); XCTAssertEqual(one.items[2].name, "OST HVIT 500G")
+        XCTAssertEqual(one.unsure, [2]); XCTAssertTrue(one.check); XCTAssertEqual(one.spots[2]?.y, 3)
+        let unsure = try await located(shop)   // the total is printed once only
+        XCTAssertEqual(unsure.items[2].price, 0); XCTAssertEqual(unsure.unsure, [2])
+    }
     func testReadsLikeTheServer() throws {
         struct Case: Decodable {
             struct Line: Decodable { var name: String; var price: Double }
-            struct Want: Decodable { var items: [Line]; var total: Double?; var currency, date, time, store: String?; var ok: Bool; var orphans: Int }
+            struct Want: Decodable { var items: [Line]; var total: Double?; var currency, date, time, store: String?; var ok: Bool; var orphans: Int; var lost: [Lost]? }
+            struct Lost: Decodable { var name: String; var at: Int }
             var name, hint, text: String; var want: Want
         }
         for c in try fixture("receipts") as [Case] {
@@ -116,6 +125,7 @@ final class CoreTests: XCTestCase {
             XCTAssertEqual([r.currency, r.date, r.time, r.store], [c.want.currency, c.want.date, c.want.time, c.want.store], c.name)
             XCTAssertEqual(r.ok, c.want.ok, c.name)
             XCTAssertEqual(r.orphans, c.want.orphans, c.name)
+            XCTAssertEqual(r.lost, (c.want.lost ?? []).map { .init(name: $0.name, at: $0.at) }, c.name)
         }
         struct Several: Decodable { struct Want: Decodable { var photos: [Int]; var text: String }; var texts: [String]; var want: [Want] }
         for c in try fixture("groups") as [Several] {

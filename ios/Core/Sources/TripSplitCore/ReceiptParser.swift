@@ -10,6 +10,8 @@ public struct ReceiptLine: Codable, Hashable, Sendable {
 /// change both, then run "node fixtures/make.js".
 public enum ReceiptParser {
     public struct Result: Sendable, Equatable {
+        /// A name that never got a price, and before which item it stands.
+        public struct Lost: Sendable, Equatable { public var name: String, at: Int }
         public var items: [ReceiptLine] = []
         public var total: Int?
         public var currency: String?
@@ -18,6 +20,8 @@ public enum ReceiptParser {
         public var store: String?
         /// Lines in the item area without a price.
         public var orphans = 0
+        /// Only when the lines do not add up, so that a person can add the price.
+        public var lost: [Lost] = []
         public var sum: Int { items.reduce(0) { $0 + $1.price } }
         /// The lines add up to the printed total.
         public var ok: Bool { total != nil && !items.isEmpty && sum == total }
@@ -51,6 +55,8 @@ public enum ReceiptParser {
     /// "(1 x 19,90)"
     private static let inBrackets = Rx(#"^\(\s*\d+(?:[.,]\d+)?\s*[x×*].*\)$"#)
     private static let times = Rx(#"^\s*(\d+)\s*(?:st|stk|pcs)?\s*[x×*]\s*(\d+[.,]\d{2})(?!\d)"#)
+    /// "2 stk á 49,90 kr  99,80"
+    private static let countedAt = Rx(#"^\s*(\d+)\s*(?:st|stk|pcs)?\s*[x×*aáàâ@]\s*(\d+[.,]\d{2})\s"#)
     private static func oneDigit(_ a: Int, _ b: Int) -> Bool { let x = String(a), y = String(b); return x.count == y.count && zip(x, y).count { $0 != $1 } == 1 }
     private static let part = Rx(#"\d+(?:[ .]\d{3})*[.,]\d{2}(?!\d)"#)
     /// The price of a group of lines whose own prices are in brackets.
@@ -132,6 +138,8 @@ public enum ReceiptParser {
         var orphan: Open?
         var last: Open?             // the name that a price on a line of its own belongs to
         var open: [Open] = []       // names without a price since the last item
+        var lost: [Open] = []       // the names that never got a price
+        var slipped: (price: Int, line: Int)?   // a price that was printed on the next line, but landed on the one above
         var held: [Int] = []        // prices on a line of their own, printed before their name
         var next: Bool?             // true after "Total", false after "VAT": what a price on a line of its own is then
         var label: (name: String, line: Int)?   // "TILBUD VITAMILK Soy milk": a promo label, or the first half of a name
@@ -150,7 +158,9 @@ public enum ReceiptParser {
             aboves.append(above.flatMap { $0.inside && $0.name.utf16.count >= 20 ? $0 : nil })
             last = nil; next = nil; twice = nil; open = []; counted = false
         }
+        func wait(_ o: Open) { orphan = o; r.orphans += 1; open.append(o); lost.append(o) }
         func found(_ o: Open) {     // it has a price after all
+            lost.removeAll { $0 === o }
             if o.inside { r.orphans -= 1 }
             if orphan === o { orphan = nil }
             if let f = o.front, r.items.isEmpty { first = f }
@@ -166,12 +176,15 @@ public enum ReceiptParser {
             if let l = label, l.line == i - 1, continues(line) {
                 let o = Open(l.name, at: r.items.count, line: l.line, inside: inside)
                 last = o
-                if inside { orphan = o; r.orphans += 1; open.append(o) }
+                if inside { wait(o) }
             }
             if quantityOnly.hits(raw), !pack.hits(line) {   // "2st*18,50 37,00": the price of the line above when that had none, otherwise only a detail
                 if let value = m.flatMap(value), let o = last {
                     let t = whole ? nil : times.first(raw).flatMap { t in amount(t[2]!, whole: false).flatMap { u in Int(t[1]!).map { $0.multipliedReportingOverflow(by: u).partialValue } } }   // "3 * 19,99  58,97" is 59,97
                     found(o); add(o.name, value, above: o.above, times: t)
+                } else if !whole, let m, let value = value(m), let c = countedAt.first(line), let one = amount(c[2]!, whole: false), let before = r.items.last?.price,
+                          Int(c[1]!).map({ $0.multipliedReportingOverflow(by: one).partialValue }) == before, value != before, m.before.contains(c[2]!) {
+                    slipped = (value, i)   // "CHOCOLATE 99,80", "2 stk á 49,90 kr  49,90", "BREAD": the 99,80 was for these two, so the 49,90 is for the bread
                 }
                 continue
             }
@@ -185,6 +198,7 @@ public enum ReceiptParser {
                 if promo.hits(line), line.utf16.count <= 40, word3.hits(promo.replace(line, "")), !line.contains("%") { label = (line, i) }
                 if line.utf16.count > 40 || promo.hits(line) || discountHeading.hits(line) || (!r.items.isEmpty && line.utf16.count < 2) { continue }
                 next = nil; counted = false
+                if let s = slipped, s.line == i - 1 { add(line, s.price); continue }
                 if inside, !held.isEmpty { add(line, held.removeFirst()); continue }
                 // "Antall: 2 stk 100,50" was nobody's price: from there on every price landed one line too high, down to this name without one.
                 if inside, let slip = r.items.firstIndex(where: { countLine.hits($0.name) }), r.items.count - slip <= 12 {
@@ -201,7 +215,7 @@ public enum ReceiptParser {
                 let o = Open(line, at: r.items.count, line: i, inside: inside, above: near)
                 if let near, !inside, goesOn(line, near) { o.front = near.name }
                 last = o
-                if inside { orphan = o; r.orphans += 1; open.append(o) }
+                if inside { wait(o) }
                 continue
             }
             guard var value = value(m) else { continue }
@@ -292,6 +306,12 @@ public enum ReceiptParser {
         if r.ok {
             for (n, o) in aboves.enumerated() where n < r.items.count {
                 if let o { r.items[n].name = o.name + " " + r.items[n].name; r.orphans -= 1 }
+            }
+        }
+        if !r.ok, !r.items.isEmpty {
+            r.lost = lost.filter { $0.at < r.items.count + (r.total == nil ? 0 : 1) }.map { o in
+                let short = behind.replace(o.name, "")
+                return .init(name: capitals(short.isEmpty ? o.name : short), at: o.at)
             }
         }
         (r.date, r.time) = when(text)

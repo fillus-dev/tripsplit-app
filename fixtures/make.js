@@ -8,8 +8,8 @@ const write = (f, v) => fs.writeFileSync(path.join(__dirname, f), JSON.stringify
 
 fs.copyFileSync(path.join(__dirname, '../server/receipt.js'), path.join(__dirname, '../relay/public/receipt.js'));   // the web page reads receipts too
 write('receipts.json', read('texts.json').map(r => {
-  const { ok, orphans, ...rest } = parseReceipt(r.text, r.hint);
-  return { ...r, want: { ...rest, ok, orphans } };
+  const { ok, orphans, lost, ...rest } = parseReceipt(r.text, r.hint);
+  return { ...r, want: { ...rest, ok, orphans, lost: lost.length ? lost : undefined } };
 }));
 write('groups.json', read('texts.json').length && [
   { texts: ['SHOP A\nMILK 20,00\nBREAD 30,00', 'BREAD 30,00\nCHEESE 80,00\nTOTAL 130,00', 'SHOP B\nTEA 40,00\nTOTAL 40,00'] },

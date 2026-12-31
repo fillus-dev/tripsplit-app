@@ -168,6 +168,13 @@ test('one digit that looks like another is corrected and marked, when the total 
   const fixed = Scan.receipt(paper([...shop.slice(0, 7), ['59,80', 700, 200], ['TOTALT', 100, 300], ['100,20', 700, 300], ['BANKKORT', 100, 350], ['100,20', 700, 350]]), 'NOK');
   assert.deepEqual([fixed.items[2].price, fixed.items[2].unsure, fixed.total], [3980, true, 10020]);
 });
+test('a name without a price stays on the list', () => {
+  const read = more => Scan.receipt(paper([...shop.slice(0, 7), ['KAFFE', 100, 250], ['54,90', 700, 250], ['EPLER', 100, 300], ['25,00', 700, 300], ['TOTALT', 100, 400], ['230,10', 700, 400], ...more]), 'NOK');
+  const one = read([['BANKKORT', 100, 450], ['230,10', 700, 450]]), unsure = read([]);
+  assert.deepEqual(one.items.map(i => [i.name, i.price, i.unsure])[2], ['OST HVIT 500G', 8980, true]);
+  assert.deepEqual([one.items.length, one.check, !!one.items[2].spot], [5, true, true]);
+  assert.deepEqual([unsure.items[2].price, unsure.items[2].unsure], [0, true]);
+});
 test('five free readings a month', () => {
   const dec = new Date(2026, 11, 31).getTime(), jan = new Date(2027, 0, 1).getTime();
   let used;
