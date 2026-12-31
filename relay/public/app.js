@@ -362,16 +362,21 @@ function edit(room, old) {
     Object.assign(e.style, { backgroundImage: `url(${seen.url})`, aspectRatio: `${wide * seen.width} / ${high * seen.height}`, backgroundSize: `${100 / wide}% ${100 / high}%`, backgroundPosition: `${place(x, wide)} ${place(y, high)}` });
     return e;
   }
-  const allowance = async () => Scan.left(await store.get('scans'));
+  /** Counted at the relay for this person in this group, and in this browser. The higher number counts. */
+  const allowance = async () => Math.min(Scan.left(await store.get('scans')), Math.max(0, Scan.FREE - (await (await Core.call(await Core.keys(room.secret), 'GET', `/scan/${room.me}`)).json()).n));
   async function scan(file) {
     const label = reading.querySelector('span'), before = label.textContent;
     reading.disabled = true; label.textContent = t('Reading the receipt…');
     try {
+      if (!await allowance()) return;
       photo = shrink(file); await photo;
       camera.lastChild.textContent = t('Photo added');
       const r = await Scan.read(file, c);
       if (!r) return say(t('No amounts could be read. The photo is kept with the bill, and this did not use a reading.'));
-      if (!r.check) await store.set('scans', Scan.use(await store.get('scans')));
+      if (!r.check) {
+        await Core.call(await Core.keys(room.secret), 'POST', `/scan/${room.me}`);
+        await store.set('scans', Scan.use(await store.get('scans')));
+      }
       if (r.store) title.value = r.store;
       if (r.category) kind.value = r.category;
       if (r.date) when.value = `${r.date}T${r.time || '12:00'}`;
@@ -388,7 +393,7 @@ function edit(room, old) {
       say(e.code ? words(e) : t('This receipt could not be read here. The photo can still be added.'));
     } finally { reading.disabled = false; label.textContent = before; free(); }
   }
-  async function free() { const n = await allowance(); note1.textContent = n ? t('Free readings left this month: %@. A reading that does not add up is not counted.', n) : t('The free readings of this month are used up. You can still type the bill.'); reading.hidden = !n; }
+  async function free() { const n = await allowance().catch(async () => Scan.left(await store.get('scans'))); note1.textContent = n ? t('Free readings left this month: %@. A reading that does not add up is not counted.', n) : t('The free readings of this month are used up. You can still type the bill.'); reading.hidden = !n; }
   /** The first time, the reader has to be fetched. */
   async function start() {
     if (!(await Scan.missing(c)).length) return find.click();

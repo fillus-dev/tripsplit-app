@@ -16,4 +16,6 @@ CREATE TABLE IF NOT EXISTS devices (
   push TEXT NOT NULL,           -- the address at Apple, Google, Mozilla or Microsoft
   PRIMARY KEY (room, id)
 ) WITHOUT ROWID;
+-- Free readings of receipts on the web page. Only the current month is kept.
+CREATE TABLE IF NOT EXISTS scans (room TEXT NOT NULL, member INTEGER NOT NULL, month TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (room, member)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);

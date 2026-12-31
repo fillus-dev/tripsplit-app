@@ -1,8 +1,9 @@
 // Passes encrypted groups between phones, on Cloudflare Workers with a D1 database. It cannot read them: the key is only in the invitation link.
 import { goodAddress, hasApple, newVapid, send } from './push.js';
 
-const MAX_STATE = 1_400_000, MAX_PHOTO = 1_400_000, MAX_NOTE = 2800, MAX_PHOTOS = 300, MAX_DEVICES = 60;
+const MAX_STATE = 1_400_000, MAX_PHOTO = 1_400_000, MAX_NOTE = 2800, MAX_PHOTOS = 300, MAX_DEVICES = 60, MAX_COUNTS = 200;
 const day = () => Math.floor(Date.now() / 86400000);
+const month = () => new Date().toISOString().slice(0, 7);
 const answer = (status, body, headers) => new Response(body === undefined ? null : typeof body === 'string' ? body : JSON.stringify(body), {
   status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Type': typeof body === 'string' ? 'text/plain' : 'application/json', ...headers },
 });
@@ -36,7 +37,7 @@ async function api(request, url, env, ctx) {
   if (env.CALLS && !(await env.CALLS.limit({ key: who })).success) return fail(429, 'too_many');
   if (url.pathname === '/api/config' && method === 'GET') return answer(200, { vapid: (await vapid(db)).public, apple: hasApple(env) });
 
-  const [, id, part, name] = url.pathname.match(/^\/api\/room\/([0-9a-f]{32})(?:\/(photo|device|note)(?:\/([0-9a-z]{1,32}))?)?$/) || [];
+  const [, id, part, name] = url.pathname.match(/^\/api\/room\/([0-9a-f]{32})(?:\/(photo|device|note|scan)(?:\/([0-9a-z]{1,32}))?)?$/) || [];
   if (!id) return fail(404, 'not_found');
   const pass = (request.headers.get('Authorization') || '').match(/^Bearer ([0-9a-f]{64})$/)?.[1];
   if (!pass) return fail(401, 'no_pass');
@@ -68,7 +69,7 @@ async function api(request, url, env, ctx) {
     if (method === 'DELETE') {
       await db.batch([
         db.prepare("UPDATE rooms SET data='', gone=? WHERE id=?").bind(day(), id),
-        db.prepare('DELETE FROM photos WHERE room=?').bind(id), db.prepare('DELETE FROM devices WHERE room=?').bind(id),
+        db.prepare('DELETE FROM photos WHERE room=?').bind(id), db.prepare('DELETE FROM devices WHERE room=?').bind(id), db.prepare('DELETE FROM scans WHERE room=?').bind(id),
       ]);
       return answer(204);
     }
@@ -95,6 +96,16 @@ async function api(request, url, env, ctx) {
       if (others >= MAX_DEVICES) return fail(413, 'too_many_devices');
       await db.prepare(`INSERT INTO devices(room,id,member,off,push) VALUES(?,?,?,?,?) ON CONFLICT DO UPDATE SET member=excluded.member, off=excluded.off, push=excluded.push
         WHERE member<>excluded.member OR off<>excluded.off OR push<>excluded.push`).bind(id, name, b.member, JSON.stringify(b.off), JSON.stringify(push)).run();
+      return answer(204);
+    }
+  }
+  // How many receipts a person in the group has had read on the web page this month. Clearing the browser does not change it.
+  if (part === 'scan' && /^\d{1,15}$/.test(name)) {
+    const member = Number(name), now = month();
+    if (method === 'GET') return answer(200, { n: await db.prepare('SELECT n FROM scans WHERE room=? AND member=? AND month=?').bind(id, member, now).first('n') || 0 });
+    if (method === 'POST') {
+      if (await db.prepare('SELECT COUNT(*) AS n FROM scans WHERE room=? AND member<>?').bind(id, member).first('n') >= MAX_COUNTS) return fail(413, 'too_many_people');
+      await db.prepare('INSERT INTO scans(room,member,month,n) VALUES(?,?,?,1) ON CONFLICT DO UPDATE SET n=CASE WHEN month=excluded.month THEN n+1 ELSE 1 END, month=excluded.month').bind(id, member, now).run();
       return answer(204);
     }
   }
@@ -148,7 +159,7 @@ export default {
     const old = 'SELECT id FROM rooms WHERE seen<?1 OR gone<?2', days = [day() - 730, day() - 90];
     await env.DB.batch([
       env.DB.prepare(`DELETE FROM photos WHERE room IN (${old})`).bind(...days), env.DB.prepare(`DELETE FROM devices WHERE room IN (${old})`).bind(...days),
-      env.DB.prepare('DELETE FROM rooms WHERE seen<?1 OR gone<?2').bind(...days),
+      env.DB.prepare('DELETE FROM rooms WHERE seen<?1 OR gone<?2').bind(...days), env.DB.prepare('DELETE FROM scans WHERE month<>?').bind(month()),
     ]);
   },
 };

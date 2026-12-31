@@ -175,6 +175,24 @@ test('five free readings a month', () => {
   assert.equal(Scan.left(used, dec), 0);
   assert.equal(Scan.left(used, jan), 5);
 });
+test('free readings are counted at the relay, for each person and month', async () => {
+  const k = await Core.keys(Core.newSecret()), n = async who => (await (await Core.call(k, 'GET', `/scan/${who}`)).json()).n;
+  await Core.putGroup(k, 0, group());
+  assert.equal(await n(1), 0);
+  await Promise.all([1, 1, 1, 2].map(who => Core.call(k, 'POST', `/scan/${who}`)));
+  assert.deepEqual([await n(1), await n(2)], [3, 1]);
+  await assert.rejects(Core.call({ ...k, pass: '0'.repeat(64) }, 'POST', '/scan/1'), code('wrong_pass'));
+  await assert.rejects(Core.call(k, 'POST', '/scan/kim'), code('not_allowed'));
+  await assert.rejects(Core.call(k, 'DELETE', '/scan/1'), code('not_allowed'));
+  await E.DB.prepare("UPDATE scans SET month='2020-01' WHERE room=?").bind(k.room).run();
+  assert.equal(await n(1), 0);
+  await Core.call(k, 'POST', '/scan/1');
+  assert.equal(await n(1), 1);
+  await worker.scheduled({}, E);
+  assert.equal(await E.DB.prepare('SELECT COUNT(*) AS n FROM scans WHERE room=?').bind(k.room).first('n'), 1);
+  await Core.call(k, 'DELETE');
+  assert.equal(await E.DB.prepare('SELECT COUNT(*) AS n FROM scans WHERE room=?').bind(k.room).first('n'), 0);
+});
 test('the files of the reader come from the release, and nothing else does', async () => {
   const before = globalThis.fetch, asked = [];
   globalThis.fetch = async u => { asked.push(u); return new Response('x', { status: u.includes('gone') ? 404 : 200 }); };
