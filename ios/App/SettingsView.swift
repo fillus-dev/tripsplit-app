@@ -25,7 +25,7 @@ struct PaywallView: View {
         .background(Theme.bg)
         .tint(Theme.brand)
         .presentationCornerRadius(26)
-        .storeButton(.visible, for: .restorePurchases, .cancellation)
+        .storeButton(.visible, for: .restorePurchases, .redeemCode, .cancellation)
         .subscriptionStorePolicyDestination(url: Links.privacy, for: .privacyPolicy)
         .subscriptionStorePolicyDestination(url: Links.terms, for: .termsOfService)
         .onInAppPurchaseCompletion { _, _ in

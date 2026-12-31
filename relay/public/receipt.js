@@ -271,14 +271,14 @@ function detectWhen(text) {
   let date = null, time = null;
   let m = text.match(/\b(20\d{2})[-./](\d{1,2})[-./](\d{1,2})\b/);
   if (m) date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-  else if ((m = text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2}|\d{2})\b/) || text.match(/\b([0-3]?\d) ([01]?\d) (20\d{2})\b/))) {   // also "28 12 2026"
+  else if ((m = text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2}(?=\b|[0-2]\d:)|\d{2}\b)/) || text.match(/\b([0-3]?\d) ([01]?\d) (20\d{2})\b/))) {   // also "28 12 2026", and "28.12.202615:38" without the space
     const y = m[3].length === 2 ? `20${m[3]}` : m[3];
     date = `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   }
   // 12/25/2026: the month comes first in the USA
   if (date && +date.slice(5, 7) > 12 && +date.slice(8) <= 12) date = `${date.slice(0, 5)}${date.slice(8)}-${date.slice(5, 7)}`;
   if (date && !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)) date = null;
-  m = text.match(/(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?![\d:])/)
+  m = text.match(/(?:(?<![\d:])|(?<=[./-]20\d{2}))([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?![\d:])/)
     || text.match(/(?:kl|klokken|tid|time)[.:]?\s*([01]?\d|2[0-3])\.([0-5]\d)(?!\d|\.\d)/i);   // 17.42 alone could be a price
   if (m) {
     const half = text.slice(m.index + m[0].length).match(/^\s*([ap])\.?m\b/i);   // 1:05 PM

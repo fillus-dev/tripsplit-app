@@ -203,5 +203,10 @@
   "name": "no-price-not-read",
   "hint": "NOK",
   "text": "FJORD BUTIKK\nMELK LETT 1L  21,90\nBRØD GROVT  38,50\nOST HVIT 500G\nKAFFE  54,90\nEPLER  25,00\nTOTALT  230,10\nBANKKORT  230,10"
+ },
+ {
+  "name": "date-and-time-without-a-space",
+  "hint": "NOK",
+  "text": "FJORD BUTIKK\n28.12.202615:38\nMELK LETT 1L  21,90\nTOTALT  21,90"
  }
 ]

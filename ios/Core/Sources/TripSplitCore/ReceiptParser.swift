@@ -340,9 +340,9 @@ public enum ReceiptParser {
     }
 
     private static let yearFirst = Rx(#"\b(20\d{2})[-./](\d{1,2})[-./](\d{1,2})\b"#)
-    private static let yearLast = Rx(#"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2}|\d{2})\b"#)
+    private static let yearLast = Rx(#"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2}(?=\b|[0-2]\d:)|\d{2}\b)"#)
     private static let yearLastApart = Rx(#"\b([0-3]?\d) ([01]?\d) (20\d{2})\b"#)   // "28 12 2026"
-    private static let clock = Rx(#"(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?![\d:])"#)
+    private static let clock = Rx(#"(?:(?<![\d:])|(?<=[./-]20\d{2}))([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?![\d:])"#)
     private static let clockDot = Rx(#"(?:kl|klokken|tid|time)[.:]?\s*([01]?\d|2[0-3])\.([0-5]\d)(?!\d|\.\d)"#)
     private static let half = Rx(#"^\s*([ap])\.?m\b"#)
 

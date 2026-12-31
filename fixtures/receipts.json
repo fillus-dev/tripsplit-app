@@ -1204,5 +1204,26 @@
     }
    ]
   }
+ },
+ {
+  "name": "date-and-time-without-a-space",
+  "hint": "NOK",
+  "text": "FJORD BUTIKK\n28.12.202615:38\nMELK LETT 1L  21,90\nTOTALT  21,90",
+  "want": {
+   "items": [
+    {
+     "name": "MELK LETT 1L",
+     "price": 21.9
+    }
+   ],
+   "total": 21.9,
+   "sum": 21.9,
+   "currency": "NOK",
+   "date": "2026-12-28",
+   "time": "15:38",
+   "store": "FJORD BUTIKK",
+   "ok": true,
+   "orphans": 0
+  }
  }
 ]
