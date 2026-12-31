@@ -121,7 +121,7 @@ public enum ReceiptParser {
         var label: (name: String, line: Int)?   // "TILBUD VITAMILK Soy milk": a promo label, or the first half of a name
         var first: String?, joins = 0           // what may be the first half of the first name, and how often this receipt breaks its names
         var aboves: [Open?] = []                // for every item, a long line without a price right above it
-        var vatColumn = false, printed: Int?    // the total from the payment or the VAT table, when the line with the total was not read
+        var vatColumn = false, vat: [Int] = [], card: [Int] = []    // the VAT table and the payment, for when the line with the total was not read
         var counted = false, twice: Int?   // "1", "799,00", "799,00": a number, the price of one and the price of the line
         func clean(_ l: String) -> String { bars.replace(l, " ").trimmingCharacters(in: .whitespacesAndNewlines) }
         func match(_ l: String) -> Rx.Match? { (whole ? wholePrice : price).first(l) }
@@ -193,7 +193,7 @@ public enum ReceiptParser {
             if header.hits(name) { continue }
             let parts = part.all(name).compactMap { amount($0, whole: false) }
             if !parts.isEmpty, !word3.hits(name) {   // only amounts: "49,90 kr  99,80" is about the name above, "395,46 91,04 486,50" is the VAT table
-                if parts.count > 1, parts.suffix(2).reduce(0, +) == value { printed = max(printed ?? 0, value); last = nil }
+                if isVatRow(name, value) { vat.append(value); last = nil }
                 else if let o = last { found(o); add(o.name, value, above: o.above) }
                 continue
             }
@@ -209,7 +209,7 @@ public enum ReceiptParser {
             }
             if isTotal(line) { r.total = value; end = i + 1; break }
             if !r.items.isEmpty, payment.hits(line), r.sum == value { paid = paid ?? (value, r.items.count, r.orphans); continue }
-            if !r.items.isEmpty, cardPaid.hits(name) { printed = max(printed ?? 0, value); last = nil; continue }
+            if !r.items.isEmpty, cardPaid.hits(name) { card.append(value); last = nil; continue }
             if isSkip(line) || name.isEmpty { last = nil; continue }
             if timeName.hits(name) || isoDate.hits(line) { continue }
             var above = last.flatMap { $0.line == i - 1 ? $0 : nil }
@@ -233,7 +233,7 @@ public enum ReceiptParser {
             r.total = paid.price; r.orphans = paid.orphans
             r.items.removeSubrange(paid.items...); others.removeSubrange(paid.items...)
         }
-        if r.total == nil { r.total = printed }
+        if r.total == nil { r.total = total(vat: vat, card: card, sum: r.sum) }
         if let total = r.total {
             var less = 0
             for (item, other) in zip(r.items, others) { if let other { less += item.price - other } }
@@ -262,8 +262,28 @@ public enum ReceiptParser {
         return r
     }
 
+    private static let rate = Rx(#"^\d+ "#)
+    /// "25 317,20 79,30 396,50": the VAT percent, what is taxed, the VAT, and both together.
+    static func isVatRow(_ before: String, _ all: Int) -> Bool {
+        let parts = part.all(before).suffix(2)
+        guard parts.count == 2, let tax = amount(parts.last!, whole: false) else { return false }
+        return [parts.first!, rate.replace(parts.first!, "")].contains { amount($0, whole: false).map { $0 + tax == all } ?? false }   // "25 317,20" is not 25 thousand
+    }
+    /// The last amount of a line of the VAT table.
+    static func vatRow(_ line: String) -> Int? {
+        guard let m = price.first(line), let all = amount(m[1] ?? "", whole: false), !word3.hits(m.before), isVatRow(m.before, all) else { return nil }
+        return all
+    }
+    /// The VAT table has a line for every rate and mostly one for all of them, and any of those can be missing.
+    static func total(vat: [Int], card: [Int], sum: Int) -> Int? {
+        let all = vat.reduce(0, +), most = max(0, vat.max() ?? 0)
+        let may = (all == 2 * most ? [most] : [all, most]) + card
+        return may.filter { $0 > 0 }.reduce(nil) { a, v in a.map { abs(v - sum) < abs($0 - sum) ? v : $0 } ?? v }
+    }
+
     private static let yearFirst = Rx(#"\b(20\d{2})[-./](\d{1,2})[-./](\d{1,2})\b"#)
     private static let yearLast = Rx(#"\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2}|\d{2})\b"#)
+    private static let yearLastApart = Rx(#"\b([0-3]?\d) ([01]?\d) (20\d{2})\b"#)   // "28 12 2026"
     private static let clock = Rx(#"(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?![\d:])"#)
     private static let clockDot = Rx(#"(?:kl|klokken|tid|time)[.:]?\s*([01]?\d|2[0-3])\.([0-5]\d)(?!\d|\.\d)"#)
     private static let half = Rx(#"^\s*([ap])\.?m\b"#)
@@ -273,7 +293,7 @@ public enum ReceiptParser {
         var date: String?, time: String?
         var y = 0, mo = 0, d = 0
         if let m = yearFirst.first(text) { y = Int(m[1]!)!; mo = Int(m[2]!)!; d = Int(m[3]!)! }
-        else if let m = yearLast.first(text) { y = Int(m[3]!)!; if y < 100 { y += 2000 }; mo = Int(m[2]!)!; d = Int(m[1]!)! }
+        else if let m = yearLast.first(text) ?? yearLastApart.first(text) { y = Int(m[3]!)!; if y < 100 { y += 2000 }; mo = Int(m[2]!)!; d = Int(m[1]!)! }
         if mo > 12 && d <= 12 { swap(&mo, &d) }   // 12/25/2026: the month comes first in the USA
         if y > 0, (1...12).contains(mo), (1...31).contains(d) { date = "\(y)-\(two(mo))-\(two(d))" }
         if let m = clock.first(text) ?? clockDot.first(text) {

@@ -162,7 +162,7 @@ function parseReceipt(text, currencyHint) {
   let next = null;     // what a price on a line of its own is after "Total" or "VAT"
   let label = null;    // "TILBUD VITAMILK Soy milk": a promo label, or the first half of a name
   let first = null, joins = 0;   // what may be the first half of the first name, and how often this receipt breaks its names
-  let vatColumn = false, printed = null;   // the total from the payment or the VAT table, when the line with the total was not read
+  let vatColumn = false, vat = [], card = [];   // the VAT table and the payment, for when the line with the total was not read
   let counted = false, twice = null;   // "1", "799,00", "799,00": a number, the price of one and the price of the line
   const cents = v => Math.round(v * 100);
   const sum = () => items.reduce((a, i) => a + cents(i.price), 0);
@@ -235,7 +235,7 @@ function parseReceipt(text, currencyHint) {
     if (HEADER.test(name)) continue;
     const parts = (name.match(/\d+(?:[ .]\d{3})*[.,]\d{2}(?!\d)/g) || []).map(p => cents(toNum(p)));
     if (parts.length && !/\p{L}{3}/u.test(name)) {   // only amounts: "49,90 kr  99,80" is about the name above, "395,46 91,04 486,50" is the VAT table
-      if (parts.length > 1 && parts[parts.length - 1] + parts[parts.length - 2] === cents(price)) { printed = Math.max(printed || 0, price); last = null; }
+      if (isVatRow(name, cents(price))) { vat.push(cents(price)); last = null; }
       else if (last) { found(last); add(last.name, price, null, last.above); }
       continue;
     }
@@ -251,7 +251,7 @@ function parseReceipt(text, currencyHint) {
     }
     if (isTotal(line)) { total = price; end = idx + 1; break; }
     if (items.length && PAY.test(line) && sum() === cents(price)) { paid = paid || { price, items: items.length, orphans }; continue; }
-    if (items.length && CARD_PAID.test(name)) { printed = Math.max(printed || 0, price); last = null; continue; }
+    if (items.length && CARD_PAID.test(name)) { card.push(cents(price)); last = null; continue; }
     if (isSkip(line) || !name) { last = null; continue; }
     if (/^(\d{1,2}[:.]\d{2}|(kl|klokken|tid|time)[.:]?$)/i.test(name) || /\d{4}-\d{2}-\d{2}/.test(line)) continue; // times / dates
     let above = last && last.idx === idx - 1 ? last : null;
@@ -272,7 +272,7 @@ function parseReceipt(text, currencyHint) {
     add(name, price, m, above);
   }
   if (total === null && paid) { total = paid.price; items = items.slice(0, paid.items); orphans = paid.orphans; }   // no total, only the payment
-  if (total === null) total = printed;
+  if (total === null) total = totalFrom(vat, card, sum());
   if (total !== null) {
     const off = () => cents(total) - sum();
     const alt = items.reduce((a, i) => a + (i.alt ? cents(i.price) - cents(i.alt) : 0), 0);
@@ -298,11 +298,25 @@ function parseReceipt(text, currencyHint) {
   };
 }
 
+// "25 317,20 79,30 396,50": the VAT percent, what is taxed, the VAT, and both together.
+function isVatRow(before, all) {
+  const parts = before.match(/\d+(?:[ .]\d{3})*[.,]\d{2}(?!\d)/g) || [];
+  if (parts.length < 2) return false;
+  const [net, tax] = parts.slice(-2), cents = s => Math.round(toNum(s) * 100);
+  return [net, net.replace(/^\d+ /, '')].some(n => cents(n) + cents(tax) === all);   // "25 317,20" is not 25 thousand
+}
+// The VAT table has a line for every rate and mostly one for all of them, and any of those can be missing.
+function totalFrom(vat, card, sum) {
+  const all = vat.reduce((a, v) => a + v, 0), most = Math.max(0, ...vat);
+  const may = [...(all === 2 * most ? [] : [all]), most, ...card].filter(v => v > 0);
+  return may.length ? may.reduce((a, v) => (Math.abs(v - sum) < Math.abs(a - sum) ? v : a)) / 100 : null;
+}
+
 function detectWhen(text) {
   let date = null, time = null;
   let m = text.match(/\b(20\d{2})[-./](\d{1,2})[-./](\d{1,2})\b/);
   if (m) date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-  else if ((m = text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2}|\d{2})\b/))) {
+  else if ((m = text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2}|\d{2})\b/) || text.match(/\b([0-3]?\d) ([01]?\d) (20\d{2})\b/))) {   // also "28 12 2026"
     const y = m[3].length === 2 ? `20${m[3]}` : m[3];
     date = `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   }

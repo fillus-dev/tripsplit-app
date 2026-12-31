@@ -40,6 +40,32 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(r.items.map(\.price), [9980, 12900, 4990, 5290, 4990]); XCTAssertEqual(r.unsure, [3])
         XCTAssertTrue(r.check)   // a person should still look, and it costs no reading
     }
+    func testCorrectsADigitWhenTheVatTableGivesTheTotal() async throws {
+        // The total and the payment were not read, and one price was read as 32,90.
+        let lines = Array(europris.dropLast()) + ["78,26  11,74  99,80", "5  86,78  13,02  99,80", "25 225,36  56,34  281,70", "395,46  91,04  381,50"]
+        let r = try await located(lines)
+        XCTAssertEqual(r.total, 38150); XCTAssertEqual(r.items.map(\.price), [9980, 12900, 4990, 5290, 4990]); XCTAssertEqual(r.unsure, [3])
+    }
+    func testDoesNotCorrectWithAnUnsureTotal() async throws {
+        let r = try await located(Array(europris.dropLast()) + ["Å BETALE  381,50", "KORT  361,60"])
+        XCTAssertEqual(r.items[3].price, 3290); XCTAssertTrue(r.unsure.contains(3))
+        let twice = try await located(Array(europris.dropLast()) + ["Å BETALE  381,50", "KORT BETALING  381,50"])
+        XCTAssertEqual(twice.items[3].price, 5290)
+    }
+    func testTakesTheTotalThatIsPrintedTwice() async throws {
+        let r = try await located(["VAREHUSET", "MELK 1L  21,90", "BRØD  38,50", "TOTALT  80,40", "BANK  60,40", "MOTTATT  60,40"])
+        XCTAssertEqual(r.total, 6040); XCTAssertEqual(r.items.count, 2)
+    }
+    func testReadsABrandLikeOnTheOtherLine() async throws {
+        let lines = ["VAREHUSET", "EEVITAL SHAMPOO  49,90", "ELVITAL BALSAM  49,90", "TOTALT  99,80"]
+        let marked = try await located(lines)
+        XCTAssertEqual(marked.items[0].name, "EEVITAL SHAMPOO"); XCTAssertEqual(marked.unsure, [0, 1])
+        var read = marked
+        read.locate(lines.enumerated().map { i, l in
+            ReceiptRow(parts: [.init(text: l, others: i == 1 ? ["ELVITAL SHAMPOO  49,90"] : [])], spot: ReceiptSpot(photo: 1, x: 0, y: Double(i), width: 1, height: 1))
+        })
+        XCTAssertEqual(read.items[0].name, "ELVITAL SHAMPOO"); XCTAssertEqual(read.unsure, [])
+    }
     func testLearnsFromCorrections() async throws {
         let base = BillDraft(paidBy: 1, members: [1], currency: "NOK")
         func read(_ shop: String, _ names: [String]) -> BillDraft {

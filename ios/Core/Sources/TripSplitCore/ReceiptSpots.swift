@@ -55,26 +55,55 @@ extension ScannedReceipt {
             if let f, rows[f].contains(where: { $0.parts.contains { $0.faint && !Self.words($0.text).isEmpty } }) { unsure.insert(i) }
         }
 
-        guard let total, !items.isEmpty else { return }
-        let gap = total - items.reduce(0) { $0 + $1.price }
-        guard gap != 0 else { return }
-        // The same ink can be read in another way, and exactly one of those makes the receipt add up.
-        var fits: Set<[Int]> = []
-        for (i, f) in found.enumerated() {
-            guard let f else { continue }
-            let want = items[i].price + gap
-            guard want.signum() == items[i].price.signum() else { continue }
-            for part in rows[f.upperBound].parts where ReceiptParser.amounts(in: part.text).contains(abs(items[i].price)) {
-                if part.others.contains(where: { ReceiptParser.amounts(in: $0).contains(abs(want)) }) { fits.insert([i, want]) }
-            }
-        }
-        if fits.count == 1, let fit = fits.first { items[fit[0]].price = fit[1]; unsure.insert(fit[0]); return }
+        likeTheOthers(found, rows)
 
+        let sum = items.reduce(0) { $0 + $1.price }
+        guard !items.isEmpty, total != sum else { return }
+        // The amount paid is printed several times: the total, the payment, the VAT table. What is there twice, or what the VAT table adds up to, is sure.
+        let tail = Array(rows[from...]), vat = tail.compactMap { ReceiptParser.vatRow($0.text) }, whole = vat.reduce(0, +)
+        func sure(_ t: Int) -> Bool { t > 0 && (whole == t || (whole == 2 * t && vat.contains(t)) || tail.count { ReceiptParser.amounts(in: $0.text).contains(t) } > 1) }
+        let seen = tail.reduce(into: Set(vat + [whole])) { $0.formUnion(ReceiptParser.amounts(in: $1.text)) }.filter { $0 != total && sure($0) }
+        if seen.contains(sum) { total = sum; return }
+
+        for t in [total].compactMap({ $0 }) + seen.sorted(by: { abs($0 - sum) < abs($1 - sum) }) {
+            let gap = t - sum
+            // The same ink can be read in another way, or one digit was taken for another that looks like it. Believed when exactly one change makes the receipt add up.
+            var fits: Set<[Int]> = [], alike: Set<[Int]> = []
+            for (i, item) in items.enumerated() {
+                let want = item.price + gap
+                if sure(t), Self.lookAlike(item.price, want) { alike.insert([i, want]) }
+                guard let f = found[i], want.signum() == item.price.signum() else { continue }
+                for part in rows[f.upperBound].parts where ReceiptParser.amounts(in: part.text).contains(abs(item.price)) {
+                    if part.others.contains(where: { ReceiptParser.amounts(in: $0).contains(abs(want)) }) { fits.insert([i, want]) }
+                }
+            }
+            if fits.isEmpty { fits = alike }
+            if fits.count == 1, let fit = fits.first { items[fit[0]].price = fit[1]; unsure.insert(fit[0]); total = t; return }
+        }
+
+        guard let total else { return }
+        let gap = total - sum
         for (i, item) in items.enumerated() {
             if item.price == -gap || Self.lookAlike(item.price, item.price + gap) { unsure.insert(i) }
             if let f = found[i], rows[f.upperBound].parts.contains(where: { $0.faint && ReceiptParser.amounts(in: $0.text).contains(abs(item.price)) }) { unsure.insert(i) }
         }
     }
+
+    /// "EEVITAL SHAMPOO" above "ELVITAL BALSAM": the same brand, read in two ways. Corrected when the same ink can also be read like the other line, otherwise marked.
+    private mutating func likeTheOthers(_ found: [ClosedRange<Int>?], _ rows: [ReceiptRow]) {
+        func twins(_ i: Int) -> [(word: String, twin: String)] {
+            let others = items.indices.filter { $0 != i }.flatMap { Self.whole.all(items[$0].name) }
+            return Self.whole.all(items[i].name).compactMap { w in others.first { Self.oneLetter(w, $0) }.map { (w, $0) } }
+        }
+        for (i, f) in found.enumerated() {
+            guard let f else { continue }
+            let ways = rows[f].flatMap { $0.parts.flatMap(\.others) }.flatMap(Self.whole.all)
+            for t in twins(i) where ways.contains(t.twin) { items[i].name = items[i].name.replacingOccurrences(of: t.word, with: t.twin) }
+        }
+        for i in items.indices where !twins(i).isEmpty { unsure.insert(i) }
+    }
+    private static let whole = Rx(#"\p{L}{6,}"#)
+    private static func oneLetter(_ a: String, _ b: String) -> Bool { a.count == b.count && zip(a, b).count { $0 != $1 } == 1 }
 
     private static let word = Rx(#"[\p{L}\p{M}\p{N}]{2,}"#)
     private static let letter = Rx(#"\p{L}"#)

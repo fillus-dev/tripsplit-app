@@ -158,5 +158,15 @@
   "name": "unit price apart from the quantity",
   "hint": "NOK",
   "text": "VAREHUSET\nVARE  MVA%  SUM\nSJOKOLADE M/ NØTT\n2 stk á\n49,90 kг  15  99,80\nVASKEPULVER 8 KG  25 129,00\nSPRAY 750 ML SP  25  49,90\nBALSAM 300 ML G  49,90\nÅ BETALE  328,60\nKORT BETALING  328,60"
+ },
+ {
+  "name": "two rates of vat without the line for both",
+  "hint": "NOK",
+  "text": "VAREHUSET\nTidspunkt:  28 12 2026 15:38:07\nVARE  MVA%  SUM\nSJOKOLADE M/ NØTT\n2 stk á  49,90 kr  15  99,80\nVASKEPULVER 8 KG  25 129,00\nSPRAY 750 ML SP  25  49,90\nBALSAM 300 ML G  49,90\n486\n15  86,78  13,02  99,80\n25 183,04  45,76  228,80\n305,46  91,04  328,60"
+ },
+ {
+  "name": "one rate of vat was not read",
+  "hint": "NOK",
+  "text": "VAREHUSET\nTidspunkt:  28 12 2026 15:38:07\nVARE  MVA%  SUM\nSJOKOLADE M/ NØTT\n2 stk á  49,90 kr  15  99,80\nVASKEPULVER 8 KG  25 129,00\nSPRAY 750 ML SP  25  49,90\nBALSAM 300 ML G  49,90\n486\n15  86,78  13,02  99,80\n269,82  58,78  328,60"
  }
 ]
