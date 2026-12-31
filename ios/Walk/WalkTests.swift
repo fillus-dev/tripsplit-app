@@ -59,13 +59,14 @@ final class WalkTests: XCTestCase {
         tap("Edit")
         see("Is this right?")
         tap("Next")
-        tap("Equally")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Equally'")).firstMatch.tap()
         tap("Save bill")
         see("your share 157.6")  // 473 kr for three
 
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Ferry'")).firstMatch.tap()
         tap("Delete")
         tap("Delete bill")
+        see("2,573 kr in all")  // back in the list, without the 624 kr
         let ferry = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Ferry'")).firstMatch
         XCTAssertTrue(ferry.waitForNonExistence(timeout: 10))
     }

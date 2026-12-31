@@ -115,7 +115,7 @@ struct GroupView: View {
     @ViewBuilder private func open(_ s: Sheet) -> some View {
         if let d = detail, let book = model.book(ref.place) {
             switch s {
-            case .bill(let b): BillSheet(book: book, detail: d, me: me, bill: b, edit: { then { editing = Editing(bill: b) } }, delete: { act { try await $0.deleteBill(b.id, trip: ref.id) } })
+            case .bill(let b): BillSheet(book: book, detail: d, me: me, bill: b, edit: { then { editing = Editing(bill: b) } }, delete: { then { act { try await $0.deleteBill(b.id, trip: ref.id) } } })
             case .pick(let b): if let server = model.server { PickItems(server: server, trip: ref.id, bill: b, me: me, currency: d.trip.currency, saved: saved) }
             case .more: more(d)
             case .edit: GroupEditor(detail: d, place: ref.place) { _ in saved() }
