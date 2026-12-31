@@ -1,4 +1,4 @@
-# Builds and tests the iPhone app on a Mac. A push only runs the quick tests of the core.
+# Builds and tests the iPhone app on a Mac. A pull request runs the quick tests of the core. A push runs nothing, because it was tested before.
 # By hand you choose what has changed: some screens, some walks through the app, or everything (before a release to the App Store).
 # "testflight" only sends the app, without testing again. It needs the secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and APPLE_TEAM_ID.
 name: iOS
@@ -13,19 +13,18 @@ on:
       look: {description: light or dark, type: string, default: light}
       all: {description: Everything, type: boolean, default: false}
       testflight: {description: Sign and upload to TestFlight, type: boolean, default: false}
-  push:
-    branches: [main]
+  pull_request:
     paths: [ios/Core/**, ios/App/**, ios/check-languages.py, fixtures/**]
 concurrency:
-  # A new push makes the tests of the one before it useless.
-  group: ios-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  # New commits in a pull request make the tests of the ones before them useless.
+  group: ios-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   test:
     name: Test the core, with Apple's text recognition
-    if: github.event_name == 'push' || inputs.core || inputs.all
+    if: github.event_name == 'pull_request' || inputs.core || inputs.all
     runs-on: macos-26
     timeout-minutes: 20
     steps:

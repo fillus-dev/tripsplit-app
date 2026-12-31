@@ -530,6 +530,11 @@ struct ConfirmSheet: View {
 
 // MARK: Fields
 
+/// Marks the whole number in the field that was just tapped, so that typing replaces it.
+@MainActor private func selectAll() {
+    Task { UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil) }
+}
+
 /// An amount in 1/100, typed the way people write it.
 struct AmountField: View {
     let title: String
@@ -542,6 +547,7 @@ struct AmountField: View {
             .keyboardType(.numbersAndPunctuation).autocorrectionDisabled()
             .multilineTextAlignment(align).monospacedDigit()
             .focused($typing)
+            .onChange(of: typing) { if typing { selectAll() } }
             .onAppear { text = value.map { Money.plain($0) } ?? "" }
             .onChange(of: text) { if typing { value = Money.parse(text) } }
             .onChange(of: value) { if !typing { text = value.map { Money.plain($0) } ?? "" } }
@@ -558,6 +564,7 @@ struct NumberField: View {
         TextField(title, text: $text)
             .keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
             .focused($typing)
+            .onChange(of: typing) { if typing { selectAll() } }
             .onAppear { text = shown() }
             .onChange(of: text) { if typing { value = Money.number(text) } }
             .onChange(of: value) { if !typing { text = shown() } }

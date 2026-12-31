@@ -68,7 +68,7 @@ final class WalkTests: XCTestCase {
         add(shot)
         let price = app.textFields["0"].firstMatch
         price.tap()
-        price.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "109.80")
+        price.typeText("109.80")  // replaces what was there
         see("Adds up")
         tap("Right, next")
         see("Line 4 of 4")
