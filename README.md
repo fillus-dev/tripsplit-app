@@ -1,4 +1,4 @@
-# TripSplit
+# FillSplit
 
 Split the bills of a trip, a home or a group of friends. Take a photo of the receipt, tap who had what, and see who pays whom.
 
@@ -7,7 +7,7 @@ Split the bills of a trip, a home or a group of friends. Take a photo of the rec
 | Folder | What it is |
 |---|---|
 | `ios/` | The app for iPhone and iPad (SwiftUI, iOS 17 or later) |
-| `server/` | The website and the API that friends share (Node, SQLite) |
+| `server/` | TripSplit, the website and the API that friends share (Node, SQLite) |
 | `fixtures/` | Made-up receipts and bills with the right answers, so that the app and the server read and count alike |
 
 ## The app
@@ -16,7 +16,9 @@ It works without a server: groups stay on the phone, and receipts are read on th
 
 The version in the App Store will have a few free readings a month and a subscription for unlimited readings. That limit is in `ScanAllowance.swift`. If you build the app yourself, you may change it.
 
-To build it on a Mac: `brew install xcodegen`, then `cd ios && xcodegen && open TripSplit.xcodeproj`. The core is tested with `swift test` in `ios/Core`, also on Linux. See [PRIVACY.md](PRIVACY.md).
+The app is called FillSplit. The server and the code inside keep the older name TripSplit.
+
+To build it on a Mac: `brew install xcodegen`, then `cd ios && xcodegen && open FillSplit.xcodeproj`. The core is tested with `swift test` in `ios/Core`, also on Linux. See [PRIVACY.md](PRIVACY.md).
 
 ## Run the server
 

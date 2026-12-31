@@ -36,7 +36,7 @@ struct GroupsView: View {
                     }
                 }
             }
-            .navigationTitle("TripSplit")
+            .navigationTitle("FillSplit")
             .navigationDestination(for: GroupRef.self) { GroupView(ref: $0) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button { settings = true } label: { Label(t("Settings", "ตั้งค่า", "Innstillinger"), systemImage: "gearshape") } }

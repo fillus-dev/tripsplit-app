@@ -1,7 +1,13 @@
 # Builds and tests the iPhone app on a Mac, and puts pictures of it in the log and in an artifact.
+# By hand it can also send the app to TestFlight. That needs the secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and APPLE_TEAM_ID.
 name: iOS
 on:
   workflow_dispatch:
+    inputs:
+      testflight:
+        description: Sign and upload to TestFlight (needs the four secrets)
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: [ios/**, fixtures/**, .github/workflows/ios.yml]
@@ -19,7 +25,7 @@ jobs:
       - run: brew install xcodegen && xcodegen
       - name: Compile for the simulator
         run: >
-          set -o pipefail; xcodebuild build -project TripSplit.xcodeproj -scheme TripSplit -derivedDataPath build/dd
+          set -o pipefail; xcodebuild build -project FillSplit.xcodeproj -scheme FillSplit -derivedDataPath build/dd
           -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
           | grep -E "error:|warning: .*App/|BUILD" || exit 1
       - name: Start the app on an iPhone and take pictures
@@ -27,13 +33,13 @@ jobs:
           id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
           xcrun simctl bootstatus "$id" -b
           xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 || true
-          xcrun simctl install "$id" build/dd/Build/Products/Debug-iphonesimulator/TripSplit.app
+          xcrun simctl install "$id" build/dd/Build/Products/Debug-iphonesimulator/FillSplit.app
           for screen in empty groups bills settle bill paywall; do
-            xcrun simctl terminate "$id" no.fillus.tripsplit 2>/dev/null || true
+            xcrun simctl terminate "$id" no.fillus.fillsplit 2>/dev/null || true
             if [ $screen = empty ]; then unset SIMCTL_CHILD_DEMO; else export SIMCTL_CHILD_DEMO=$screen; fi
-            xcrun simctl launch "$id" no.fillus.tripsplit
+            xcrun simctl launch "$id" no.fillus.fillsplit
             sleep 7
-            xcrun simctl spawn "$id" launchctl list | grep no.fillus.tripsplit  # fails if the app has crashed
+            xcrun simctl spawn "$id" launchctl list | grep no.fillus.fillsplit  # fails if the app has crashed
             xcrun simctl io "$id" screenshot "build/$screen.png"
             sips -s format jpeg -s formatOptions 50 -Z 900 "build/$screen.png" --out "build/$screen.jpg" >/dev/null
             echo "PICTURE $screen $(base64 -i "build/$screen.jpg" | tr -d '\n')"
@@ -47,3 +53,40 @@ jobs:
           name: screens
           path: ios/build/*.png
           retention-days: 7
+      - name: Archive for a real iPhone
+        # Not signed here: that would make a new development certificate on every new Mac, and Apple allows only a few.
+        # The upload signs with Apple's cloud certificate.
+        run: |
+          set -o pipefail
+          xcodebuild archive -project FillSplit.xcodeproj -scheme FillSplit -destination 'generic/platform=iOS' \
+            -archivePath build/FillSplit.xcarchive CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            | grep -E "error:|ARCHIVE" || exit 1
+          app=build/FillSplit.xcarchive/Products/Applications/FillSplit.app
+          codesign --force --sign - "$app"
+          for key in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion; do
+            echo "$key $(plutil -extract $key raw "$app/Info.plist")"
+          done
+      - name: Upload to TestFlight
+        if: inputs.testflight
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          key="$RUNNER_TEMP/key.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY_P8" > "$key"
+          cat > build/export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/FillSplit.xcarchive -exportPath build/upload \
+            -exportOptionsPlist build/export.plist -allowProvisioningUpdates -authenticationKeyPath "$key" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" > build/export.log 2>&1 ||
+            { grep -i "error" build/export.log | sed -E 's/Apple (Distribution|Development): [^"]*/Apple \1: …/g'; exit 1; }  # this log is public
+          echo "Sent to App Store Connect"

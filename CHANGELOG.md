@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31
+- The iPhone app is called FillSplit (bundle id `no.fillus.fillsplit`, subscription `no.fillus.fillsplit.unlimited.monthly`, planned at 29 kr a month). The server keeps the name TripSplit.
+- `ios.yml` also archives the app for a real iPhone, and can send it to TestFlight when the four Apple secrets are there. The upload is untested.
+
 ## 2026-12-30
 - iPhone app: groups on the phone or on a server, five ways to split, reading receipts on the phone, settling, shopping, plans. English, Thai and Norwegian.
 - Five free readings a month, and a monthly subscription for unlimited (`no.fillus.tripsplit.unlimited.monthly`). Not yet made in App Store Connect, so buying is untested.

@@ -7,7 +7,7 @@ import TripSplitCore
 /// A small secret or counter that survives deleting the app.
 enum Keychain {
     private static func query(_ name: String) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: "TripSplit", kSecAttrAccount: name]
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: "FillSplit", kSecAttrAccount: name]
     }
     static func read(_ name: String) -> Data? {
         var q = query(name), out: AnyObject?
@@ -26,7 +26,7 @@ enum Keychain {
 
 /// The monthly subscription, and the free readings for everyone else.
 @MainActor @Observable final class Membership {
-    static let monthly = "no.fillus.tripsplit.unlimited.monthly"
+    static let monthly = "no.fillus.fillsplit.unlimited.monthly"
     private(set) var unlimited = false
     private(set) var allowance: ScanAllowance
     @ObservationIgnored private var listener: Task<Void, Never>?

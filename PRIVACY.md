@@ -1,6 +1,6 @@
 # Privacy
 
-The TripSplit app is made by Fill us. Contact: post@fillus.no
+The FillSplit app is made by Fill us. Contact: post@fillus.no
 
 - **Groups on your phone** stay on your phone. Fill us never receives them.
 - **Receipts** are read on your phone by Apple's text recognition, and on some phones by Apple's on-device language model. The photos are not sent anywhere for reading.
