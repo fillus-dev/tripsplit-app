@@ -22,6 +22,7 @@ struct PaywallView: View {
                        "Uten abonnement får du \(ScanAllowance.free) lesinger i måneden. Alt annet i appen er gratis.")).multilineTextAlignment(.center).foregroundStyle(Theme.ink2)
             }.padding(24).foregroundStyle(Theme.ink).containerBackground(Theme.bg, for: .subscriptionStoreFullHeight)
         }
+        .background(Theme.bg)
         .tint(Theme.brand)
         .presentationCornerRadius(26)
         .storeButton(.visible, for: .restorePurchases, .cancellation)

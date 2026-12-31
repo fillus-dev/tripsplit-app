@@ -33,8 +33,11 @@ struct BillEditor: View {
     private var members: [Member] { detail.members }
     private func name(_ m: Member) -> String { m.id == me ? t("Me", "ฉัน", "Meg") : m.shown }
 
+    /// A saved bill has no photo step.
+    private var steps: Int { draft.id == nil ? 3 : 2 }
+    private var at: Int { max(1, step.rawValue + 1 - (3 - steps)) }
     private var place: String {
-        let s = t("Step \(step.rawValue + 1) of 3", "ขั้นที่ \(step.rawValue + 1) จาก 3", "Steg \(step.rawValue + 1) av 3")
+        let s = t("Step \(at) of \(steps)", "ขั้นที่ \(at) จาก \(steps)", "Steg \(at) av \(steps)")
         return count > 1 ? s + " · " + t("receipt \(count - next.count) of \(count)", "บิลที่ \(count - next.count) จาก \(count)", "kvittering \(count - next.count) av \(count)") : s
     }
 
@@ -42,7 +45,7 @@ struct BillEditor: View {
         Page(title: draft.id == nil ? t("Add bill", "เพิ่มบิล", "Ny regning") : t("Edit bill", "แก้ไขบิล", "Rediger regning"), sub: place) {
             RoundButton(icon: "xmark", label: t("Close", "ปิด", "Lukk")) { dismiss() }.disabled(busy)
         } right: {} content: {
-            HStack(spacing: 6) { ForEach(0..<3) { Capsule().fill($0 <= step.rawValue ? Theme.brand : Theme.line).frame(height: 5) } }.padding(.bottom, 8).accessibilityHidden(true)
+            HStack(spacing: 6) { ForEach(0..<steps, id: \.self) { Capsule().fill($0 < at ? Theme.brand : Theme.line).frame(height: 5) } }.padding(.bottom, 8).accessibilityHidden(true)
             if reading { readingNow } else {
                 switch step {
                 case .photo: photo
@@ -363,11 +366,11 @@ struct BillEditor: View {
             Text(t("Each pays", "แต่ละคนจ่าย", "Hver betaler")).font(.subheadline).opacity(0.75)
             if let wrong { Text(words(wrong, currency: draft.currency)).font(.subheadline.weight(.semibold)) } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 16) {
+                    HStack(spacing: 14) {
                         ForEach(members.filter { (shares[$0.id] ?? 0) != 0 }) { m in
                             HStack(spacing: 8) {
-                                Avatar(member: m, size: 30)
-                                VStack(alignment: .leading, spacing: 0) { Text(name(m)).font(.caption).opacity(0.75); Amount(text: Money.text(shares[m.id] ?? 0, draft.currency), color: Theme.bg) }
+                                Avatar(member: m, size: 26)
+                                VStack(alignment: .leading, spacing: 0) { Text(name(m)).font(.caption).opacity(0.75); Amount(text: Money.text(shares[m.id] ?? 0, draft.currency), color: Theme.bg, size: 15) }
                             }.accessibilityElement(children: .combine)
                         }
                     }
@@ -376,6 +379,7 @@ struct BillEditor: View {
         }
         .foregroundStyle(Theme.bg).padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.ink, in: RoundedRectangle(cornerRadius: 20)).frame(maxWidth: 560).padding(.horizontal, 16)
+        .frame(maxWidth: .infinity).background { Theme.bg.opacity(0.96).padding(.top, 24) }
     }
 
     private func save() {

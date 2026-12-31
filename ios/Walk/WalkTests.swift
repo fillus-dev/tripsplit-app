@@ -1,0 +1,102 @@
+import XCTest
+
+/// Uses the app the way a person does, in groups that are thrown away afterwards.
+final class WalkTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
+    }
+    private func open(_ screen: String) { app.launchEnvironment["DEMO"] = screen; app.launch() }
+    private func tap(_ name: String, line: UInt = #line) {
+        let b = app.buttons[name].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 10), "no button \(name)", line: line)
+        b.tap()
+    }
+    private func see(_ text: String, line: UInt = #line) {
+        let found = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 10), "cannot see \(text)", line: line)
+    }
+    private func write(_ text: String, in field: XCUIElement, line: UInt = #line) {
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no field", line: line)
+        field.tap(); field.typeText(text)
+    }
+
+    func testMakeAGroupAndABill() {
+        open("groups")
+        tap("New group")
+        write("Cabin trip", in: app.textFields["Lofoten 2027"])
+        write("Nora", in: app.textFields["Your name"])
+        write("Emil", in: app.textFields["Name"])
+        tap("Make the group")
+        see("No bills yet")
+
+        tap("Add bill")
+        tap("No receipt? Type the amount")
+        tap("Next")
+        see("Enter an amount first")
+        write("250", in: app.textFields["0"].firstMatch)
+        write("Taxi", in: app.textFields["Taxi, dinner …"])
+        tap("Next")
+        see("How do you split it?")
+        see("125 kr")
+        tap("Save bill")
+        see("+125 kr")
+
+        tap("See who pays whom")
+        see("Emil pays you")
+        tap("Paid")
+        see("All settled")
+        tap("Undo")
+        see("Emil pays you")
+    }
+
+    func testChangeAndDeleteABill() {
+        open("bill")
+        see("Fish soup")
+        tap("Edit")
+        see("Is this right?")
+        tap("Next")
+        tap("Equally")
+        tap("Save bill")
+        see("your share 157.6")  // 473 kr for three
+
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Ferry'")).firstMatch.tap()
+        tap("Delete")
+        tap("Delete bill")
+        let ferry = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Ferry'")).firstMatch
+        XCTAssertTrue(ferry.waitForNonExistence(timeout: 10))
+    }
+
+    func testTheGroupMenu() {
+        open("bills")
+        tap("More")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'People'")).firstMatch.tap()
+        write("Siri", in: app.textFields["Add person"])
+        tap("Add")
+        see("Siri")
+        tap("Close")
+        tap("More")
+        tap("Delete group")
+        see("deleted for good")
+        app.buttons.matching(identifier: "Delete group").allElementsBoundByIndex.last!.tap()
+        see("My groups")
+        XCTAssertFalse(app.staticTexts["Lofoten"].exists)
+    }
+
+    func testShoppingAndPlan() {
+        open("shopping")
+        tap("Add something to buy")
+        write("Marshmallows", in: app.textFields["Coffee"])
+        tap("Save")
+        see("Marshmallows")
+        tap("Bought: Marshmallows")
+        tap("Plan")
+        tap("Add to the plan")
+        write("Sauna", in: app.textFields["Dinner by the harbour"])
+        tap("Save")
+        see("Sauna")
+    }
+}

@@ -167,9 +167,9 @@ struct GroupView: View {
     private func money(_ d: TripDetail, _ bills: [Bill]) -> String { Money.text(bills.reduce(0) { $0 + $1.total }, d.trip.currency) }
     private func paid(_ b: Bill, _ d: TripDetail) -> String {
         let who = payers(b, d, me)
-        guard let mine = b.shares[me], mine != 0 else { return t("\(who) paid · you are not in it", "\(who)จ่าย · คุณไม่ได้หาร", "\(who) betalte · du er ikke med") }
+        guard let mine = b.shares[me], mine != 0 else { return t("\(who) paid · you are not in it", "\(who) จ่าย · คุณไม่ได้หาร", "\(who) betalte · du er ikke med") }
         let v = Money.text(mine, d.trip.currency)
-        return t("\(who) paid · your share \(v)", "\(who)จ่าย · ส่วนของคุณ \(v)", "\(who) betalte · din del \(v)")
+        return t("\(who) paid · your share \(v)", "\(who) จ่าย · ส่วนของคุณ \(v)", "\(who) betalte · din del \(v)")
     }
 
     // MARK: Who pays whom
@@ -229,7 +229,7 @@ struct GroupView: View {
                     Button { sheet = .shopping(i) } label: {
                         Line(title: i.name, sub: [i.qty, i.store].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "), strike: done) {} end: {
                             if let p = i.price, p > 0 { Amount(text: Money.text(p, d.trip.currency)) }
-                        }.padding(.leading, -26).opacity(done ? 0.55 : 1)
+                        }.padding(.leading, -14).opacity(done ? 0.55 : 1)
                     }.buttonStyle(RowButtonStyle())
                 }
             }
@@ -331,7 +331,7 @@ struct BillSheet: View {
                         Text(longDay(String(bill.billAt.prefix(10))) + " · " + bill.billAt.suffix(5)).font(.subheadline).foregroundStyle(Theme.ink3)
                         Amount(text: Money.text(bill.total, currency), size: 34)
                         if let c = bill.origCurrency, let v = bill.origTotal { Text(Money.text(v, c)).font(.subheadline).foregroundStyle(Theme.ink3) }
-                        Text(t("\(payers(bill, detail, me)) paid", "\(payers(bill, detail, me))จ่าย", "\(payers(bill, detail, me)) betalte")).foregroundStyle(Theme.ink2)
+                        Text(t("\(payers(bill, detail, me)) paid", "\(payers(bill, detail, me)) จ่าย", "\(payers(bill, detail, me)) betalte")).foregroundStyle(Theme.ink2)
                     }
                     Spacer()
                     Tile(icon: bill.kind.icon, color: bill.kind.color)

@@ -71,9 +71,27 @@ jobs:
           name: screens-${{ matrix.name }}
           path: ios/build/screens/*.png
           retention-days: 7
+  walk:
+    name: Use the app like a person
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: brew install xcodegen && xcodegen
+      - run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          set -o pipefail
+          xcodebuild test -project FillSplit.xcodeproj -scheme FillSplit -derivedDataPath build/dd -resultBundlePath build/walk.xcresult \
+            -destination "id=$id" CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual | grep -E "error:|Test Case|TEST|t = .*(Tap|Find)" || exit 1
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: walk, path: ios/build/walk.xcresult, retention-days: 7}
   release:
     # Checks that the app can be archived. Only sends it to Apple when the tests and the pictures went well.
-    needs: [test, pictures]
+    needs: [test, pictures, walk]
     runs-on: macos-26
     timeout-minutes: 30
     defaults:

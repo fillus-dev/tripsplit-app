@@ -41,6 +41,18 @@ targets:
         NSLocalNetworkUsageDescription: Only used when you connect to a TripSplit server on your own network.
         NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
         ITSAppUsesNonExemptEncryption: false
+  Walk:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Walk]
+    dependencies:
+      - target: FillSplit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: no.fillus.fillsplit.walk
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
 schemes:
   FillSplit:
-    build: {targets: {FillSplit: all}}
+    build: {targets: {FillSplit: all, Walk: [test]}}
+    test: {targets: [Walk]}
