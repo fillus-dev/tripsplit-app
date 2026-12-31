@@ -453,5 +453,308 @@
    "ok": true,
    "orphans": 0
   }
+ },
+ {
+  "name": "counts-in-front",
+  "hint": "NOK",
+  "text": "SIAM KJØKKEN\nDato: 02/12/2026 Tid: 18:04\n1.00 12. PAD THAI 189.00\n2.00 30. TOM YUM 250.00\nTotal: 439.00\nKort 439.00",
+  "want": {
+   "items": [
+    {
+     "name": "12. PAD THAI",
+     "price": 189
+    },
+    {
+     "name": "30. TOM YUM",
+     "price": 250
+    }
+   ],
+   "total": 439,
+   "sum": 439,
+   "currency": "NOK",
+   "date": "2026-12-02",
+   "time": "18:04",
+   "store": "SIAM KJØKKEN",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "price-below",
+  "hint": "NOK",
+  "text": "NORDBUTIKK\nSalgskvittering 1234 03.12.2026 12:00\n\nEple rød\n14601\n24.90\nPose\n210\n1 004.00\nTotalt (2 Artikler)\n1 028.90\nBank:\n1 028.90",
+  "want": {
+   "items": [
+    {
+     "name": "Eple rød",
+     "price": 24.9
+    },
+    {
+     "name": "Pose",
+     "price": 1004
+    }
+   ],
+   "total": 1028.9,
+   "sum": 1028.9,
+   "currency": "NOK",
+   "date": "2026-12-03",
+   "time": "12:00",
+   "store": "NORDBUTIKK",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "price-above",
+  "hint": "NOK",
+  "text": "NORDBUTIKK\n03.12.2026 12:00\n\nAGURK\n20.00\n30.00\nBRØD\n40.00\n15.00\nTotalt (4 Artikler)\n105.00",
+  "want": {
+   "items": [
+    {
+     "name": "AGURK",
+     "price": 20
+    },
+    {
+     "name": "BRØD",
+     "price": 30
+    },
+    {
+     "name": "?",
+     "price": 40
+    },
+    {
+     "name": "?",
+     "price": 15
+    }
+   ],
+   "total": 105,
+   "sum": 105,
+   "currency": "NOK",
+   "date": "2026-12-03",
+   "time": "12:00",
+   "store": "NORDBUTIKK",
+   "ok": true,
+   "orphans": 2
+  }
+ },
+ {
+  "name": "table",
+  "hint": "NOK",
+  "text": "MØBELHUSET\nDato : 04.12.2026\nVarenavn\nAntall\nPris\nBeløp\nStol eik\n1\n799,00\n799,00\nbtotal\n799,00\ntotal\n799,00",
+  "want": {
+   "items": [
+    {
+     "name": "Stol eik",
+     "price": 799
+    }
+   ],
+   "total": 799,
+   "sum": 799,
+   "currency": "NOK",
+   "date": "2026-12-04",
+   "time": null,
+   "store": "MØBELHUSET",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "mix",
+  "hint": "NOK",
+  "text": "NORDBUTIKK\nMELK 20.00\nBOLLER 40G\nBOLLER ( 60.00)\nAntall: 10 stk 6.00 kr/stk\nMixrabatt (- 25.00)\nSum mix 35.00\nKAFFE KAPSLER\nMØRK ( 50.00)\nLYS ( 50.00)\nSum ( 100.00)\nMixrabatt (- 20.00)\nSum mix 80.00\nPANT 2.00\nTotalt (14 Artikler) 137.00",
+  "want": {
+   "items": [
+    {
+     "name": "MELK",
+     "price": 20
+    },
+    {
+     "name": "BOLLER 40G",
+     "price": 35
+    },
+    {
+     "name": "KAFFE KAPSLER",
+     "price": 80
+    },
+    {
+     "name": "PANT",
+     "price": 2
+    }
+   ],
+   "total": 137,
+   "sum": 137,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "NORDBUTIKK",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "tip-below",
+  "hint": "NOK",
+  "text": "BISTRO NORD\n05.12.2026 20:54\n1 Suppe (@95,00) 95,00\n2 Biff (@200,00) 400,00\nSubtotal: 495,00\nMva (25%) 99,00\nMva Totalt 99,00\nNetto totalt 396,00\nBetalingsterminal 495,00\nTotalt betalt 495,00\nVeksel 0,00\nTips 50,00\nTotal: 545,00",
+  "want": {
+   "items": [
+    {
+     "name": "1 Suppe (@95,00)",
+     "price": 95
+    },
+    {
+     "name": "2 Biff (@200,00)",
+     "price": 400
+    },
+    {
+     "name": "Tips",
+     "price": 50
+    }
+   ],
+   "total": 545,
+   "sum": 545,
+   "currency": "NOK",
+   "date": "2026-12-05",
+   "time": "20:54",
+   "store": "BISTRO NORD",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "weight-below",
+  "hint": "NOK",
+  "text": "NORDBUTIKK\nLAM 15% 370,76\n1,489kg x kr 249,00\n30% Alt lam -100,76\nSum 2 varer 270,00",
+  "want": {
+   "items": [
+    {
+     "name": "LAM 15%",
+     "price": 370.76
+    },
+    {
+     "name": "30% Alt lam",
+     "price": -100.76
+    }
+   ],
+   "total": 270,
+   "sum": 270,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "NORDBUTIKK",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "payment-only",
+  "hint": "NOK",
+  "text": "ASIAMAT\nBasilikum 80g 19,90\n(1 x 19,90)\nNudler 400g 79,80\n(2 x 39,90)\nBelop markert * er tilbud 99,70\n15% MVA 13,00 99,70\nBankaxept(EMV) 99,70",
+  "want": {
+   "items": [
+    {
+     "name": "Basilikum 80g",
+     "price": 19.9
+    },
+    {
+     "name": "Nudler 400g",
+     "price": 79.8
+    }
+   ],
+   "total": 99.7,
+   "sum": 99.7,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "ASIAMAT",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "count-or-thousand",
+  "hint": "NOK",
+  "text": "ELEKTRO NORD\nSKRIVER 1 399,00'\nPAPIR A4 1 69,00'\nSERVICE 0.00\nTOTAL (Mva inkl. ned NOK 93,60) 468,00",
+  "want": {
+   "items": [
+    {
+     "name": "SKRIVER",
+     "price": 399
+    },
+    {
+     "name": "PAPIR A4 1",
+     "price": 69
+    }
+   ],
+   "total": 468,
+   "sum": 468,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "ELEKTRO NORD",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "vat-column",
+  "hint": "NOK",
+  "text": "VAREHUSET\nVARE MVA% SUM\nSJOKOLADE STOR\n2 stk a 49,90 kr 15 99,80\n3 for 90 9,80-\nVASKEPULVER 25 129,00\nA BETALE 219,00\nKORT BETALING 219,00",
+  "want": {
+   "items": [
+    {
+     "name": "SJOKOLADE STOR",
+     "price": 99.8
+    },
+    {
+     "name": "3 for 90",
+     "price": -9.8
+    },
+    {
+     "name": "VASKEPULVER",
+     "price": 129
+    }
+   ],
+   "total": 219,
+   "sum": 219,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "VAREHUSET",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "long-names",
+  "hint": "NOK",
+  "text": "MATHALLEN\nEPLER 20,00\nCOCO Crispy roll\n100g 34,99\nLIME Soy milk\noriginal 300 ml\n8 * 10,00 80,00\nREKER store [glz\n25%] 16/20 135,01\nSum varer 270,00",
+  "want": {
+   "items": [
+    {
+     "name": "EPLER",
+     "price": 20
+    },
+    {
+     "name": "COCO Crispy roll 100g",
+     "price": 34.99
+    },
+    {
+     "name": "LIME Soy milk original 300 ml",
+     "price": 80
+    },
+    {
+     "name": "REKER store [glz 25%] 16/20",
+     "price": 135.01
+    }
+   ],
+   "total": 270,
+   "sum": 270,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "MATHALLEN",
+   "ok": true,
+   "orphans": 0
+  }
  }
 ]

@@ -78,5 +78,60 @@
   "name": "minus-behind",
   "hint": "NOK",
   "text": "NABOBUTIKKEN\nJORDBÆR 40,00\nRABATT 10,00-\nIS 25,00 -\nTotalt 55,00"
+ },
+ {
+  "name": "counts-in-front",
+  "hint": "NOK",
+  "text": "SIAM KJØKKEN\nDato: 02/12/2026 Tid: 18:04\n1.00 12. PAD THAI 189.00\n2.00 30. TOM YUM 250.00\nTotal: 439.00\nKort 439.00"
+ },
+ {
+  "name": "price-below",
+  "hint": "NOK",
+  "text": "NORDBUTIKK\nSalgskvittering 1234 03.12.2026 12:00\n\nEple rød\n14601\n24.90\nPose\n210\n1 004.00\nTotalt (2 Artikler)\n1 028.90\nBank:\n1 028.90"
+ },
+ {
+  "name": "price-above",
+  "hint": "NOK",
+  "text": "NORDBUTIKK\n03.12.2026 12:00\n\nAGURK\n20.00\n30.00\nBRØD\n40.00\n15.00\nTotalt (4 Artikler)\n105.00"
+ },
+ {
+  "name": "table",
+  "hint": "NOK",
+  "text": "MØBELHUSET\nDato : 04.12.2026\nVarenavn\nAntall\nPris\nBeløp\nStol eik\n1\n799,00\n799,00\nbtotal\n799,00\ntotal\n799,00"
+ },
+ {
+  "name": "mix",
+  "hint": "NOK",
+  "text": "NORDBUTIKK\nMELK 20.00\nBOLLER 40G\nBOLLER ( 60.00)\nAntall: 10 stk 6.00 kr/stk\nMixrabatt (- 25.00)\nSum mix 35.00\nKAFFE KAPSLER\nMØRK ( 50.00)\nLYS ( 50.00)\nSum ( 100.00)\nMixrabatt (- 20.00)\nSum mix 80.00\nPANT 2.00\nTotalt (14 Artikler) 137.00"
+ },
+ {
+  "name": "tip-below",
+  "hint": "NOK",
+  "text": "BISTRO NORD\n05.12.2026 20:54\n1 Suppe (@95,00) 95,00\n2 Biff (@200,00) 400,00\nSubtotal: 495,00\nMva (25%) 99,00\nMva Totalt 99,00\nNetto totalt 396,00\nBetalingsterminal 495,00\nTotalt betalt 495,00\nVeksel 0,00\nTips 50,00\nTotal: 545,00"
+ },
+ {
+  "name": "weight-below",
+  "hint": "NOK",
+  "text": "NORDBUTIKK\nLAM 15% 370,76\n1,489kg x kr 249,00\n30% Alt lam -100,76\nSum 2 varer 270,00"
+ },
+ {
+  "name": "payment-only",
+  "hint": "NOK",
+  "text": "ASIAMAT\nBasilikum 80g 19,90\n(1 x 19,90)\nNudler 400g 79,80\n(2 x 39,90)\nBelop markert * er tilbud 99,70\n15% MVA 13,00 99,70\nBankaxept(EMV) 99,70"
+ },
+ {
+  "name": "count-or-thousand",
+  "hint": "NOK",
+  "text": "ELEKTRO NORD\nSKRIVER 1 399,00'\nPAPIR A4 1 69,00'\nSERVICE 0.00\nTOTAL (Mva inkl. ned NOK 93,60) 468,00"
+ },
+ {
+  "name": "vat-column",
+  "hint": "NOK",
+  "text": "VAREHUSET\nVARE MVA% SUM\nSJOKOLADE STOR\n2 stk a 49,90 kr 15 99,80\n3 for 90 9,80-\nVASKEPULVER 25 129,00\nA BETALE 219,00\nKORT BETALING 219,00"
+ },
+ {
+  "name": "long-names",
+  "hint": "NOK",
+  "text": "MATHALLEN\nEPLER 20,00\nCOCO Crispy roll\n100g 34,99\nLIME Soy milk\noriginal 300 ml\n8 * 10,00 80,00\nREKER store [glz\n25%] 16/20 135,01\nSum varer 270,00"
  }
 ]

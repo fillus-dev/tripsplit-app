@@ -82,15 +82,21 @@ const redact = text => text.split('\n')
 // 2) Rule-based parser (Nordic receipts: "NAME 123,45", qty lines "2st*74,85 149,70")
 // The app has the same reader in ios/Core (ReceiptParser.swift). Change both, then run "node fixtures/make.js".
 const word = list => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, 'iu');
-const PRICE = /(?:^|\s)(-?\s?[$€£฿]?\s?-?(?:\d{1,3}(?:[ .,'\u00a0]\d{3})+|\d+)[,.]\d{2})(-(?!\S))?(?:\s+-)?\s*(?:kr|nok|sek|dkk|eur|usd|gbp|thb|chf|€|฿|บาท|,-)?\s*[A-Z]?\s*$/i;
+const PRICE = /(?:^|\s)(-?\s?[$€£฿]?\s?-?(?:\d{1,3}(?:[ .,'\u00a0]\d{3})+|\d+)[,.]\d{2})['’`´]?(-(?!\S))?(?:\s+-)?\s*(?:kr|nok|sek|dkk|eur|usd|gbp|thb|chf|€|฿|บาท|,-)?\s*[A-Z]?\s*$/i;
 const INT_PRICE = /(?:^|\s)[¥￥₩]?\s?(-?\d{1,3}(?:[,.]\d{3})+|-?\d{2,7})\s*(?:円|원|yen|krw|jpy)?\s*$/i; // zero-decimal currencies
-const TOTAL = word('totalt?|totale|total|sum|summa|summe|totalbeløp|totalsum|estimert\\s*kostnad|å\\s*betale|att\\s*betala|betalt|amount\\s*due|to\\s*pay|totaal|gesamt|gesamtbetrag|zu\\s*zahlen|net\\s*à\\s*payer|importe');
+const TOTAL = word('totalt?|totale|total|sum|summa|summe|totalbeløp|totalsum|estimert\\s*kostnad|[åa]\\s*betale|att\\s*betala|betalt|amount\\s*due|to\\s*pay|totaal|gesamt|gesamtbetrag|zu\\s*zahlen|net\\s*à\\s*payer|importe');
 const TOTAL_ASIAN = /合計|お会計|합계|รวมทั้งสิ้น|ยอดรวม|ยอดสุทธิ|รวมเงิน/;
-const isTotal = l => (TOTAL.test(l) || TOTAL_ASIAN.test(l)) && !/rabatt|discount|ส่วนลด|小計|sub[\s-]?total|mellomsum|delsum/i.test(l);
-const SKIP = word('sub[\\s-]?total|delsum|mellomsum|mva|moms|vat|mwst|tva|iva|tax\\s*incl|netto|brutto|summering|spart|sparte|sparat|du\\s*sparer|kortköp|kortkjøp|bankkort|kontant|tillbaka|växel|veksel|change|cash|card|visa|mastercard|amex|belopp|beløp|rabatter\\s*detta|avrunding|öresavrundning|tips?\\s*suggest');
+const NOT_TOTAL = /rabatt|discount|ส่วนลด|小計|s?u?b[\s-]?total|mellomsum|delsum|^\s*(mva|moms|vat|netto|net)(?![\p{L}\p{N}])/iu;
+const isTotal = l => (TOTAL.test(l) || TOTAL_ASIAN.test(l)) && !NOT_TOTAL.test(l);
+const SKIP = word('s?u?b[\\s-]?total|delsum|mellomsum|mva|moms|vat|mwst|tva|iva|tax\\s*incl|netto|brutto|summering|spart|sparte|sparat|du\\s*sparer|kortköp|kortkjøp|bankkort|kontant|tillbaka|växel|veksel|change|cash|card|visa|mastercard|amex|belopp|bel[øo]p|rabatter\\s*detta|avrunding|öresavrundning|tips?\\s*suggest');
 const SKIP_ASIAN = /小計|ภาษี|เงินสด|เงินทอน/;
 const isSkip = l => SKIP.test(l) || SKIP_ASIAN.test(l);
-const QTY_ONLY = /^\s*\d+(?:[.,]\d+)?\s*(?:st|stk|pcs|x|kg)?\s*[x×*]\s*\d/i;
+const QTY_ONLY = /^\s*\d+(?:[.,]\d+)?\s*(?:(?:st|stk|pcs|x|kg)?\s*[x×*]\s*(?:kr\s*)?|(?:st|stk|pcs)\s*[aáà@]\s*)\d/i;
+const DETAIL = /^\s*(antall|rabatt)\s*:|\/\s?(stk?|kg|pcs)\s*$|\(\s*-?\s*\d+[.,]\d{2}\s*\)\s*$|^\s*\(\s*\d+(?:[.,]\d+)?\s*[x×*].*\)\s*$/i;   // about another line
+const MIX = /^sum\s+mix(?![\p{L}\p{N}])/iu;   // the price of a group of lines whose own prices are in brackets
+const PAY = word('bank|bank\\s?axept|kort|kort\\s?betaling|betalingsterminal|vipps|swish|bankkort|card|visa|mastercard|amex|cash|kontant');
+const TIP = /^\s*(tips?|driks)\s*:?\s*$/i;
+const CONTINUES = /^(\p{Ll}|\d+\s?(g|kg|ml|cl|dl|l|cm|pk|stk)(?![\p{L}\p{N}]))/u;   // the second half of a long name
 const PROMO = /^(wow\s*pris|kampanj|kampanje|tilbud|erbjudande|extrapris|medlemspris|klubbpris|superpris|veckans\s*pris|ukens\s*pris|lavpris|nedsatt|rea)(?![\p{L}\p{N}])/iu;
 const LETTER = /[a-zà-ÿæøåäöü฀-๿぀-鿿가-힯]/i;
 const ZERO_DEC = new Set(['JPY', 'KRW', 'ISK', 'HUF', 'IDR', 'VND', 'CLP']);
@@ -141,56 +147,107 @@ function detectCurrency(text, hint) {
 function parseReceipt(text, currencyHint) {
   const currency = detectCurrency(text, currencyHint);
   const zeroDec = ZERO_DEC.has(currency);
-  const items = [];
-  let total = null, orphan = null, orphans = 0;   // orphan = product line printed without a price
+  let items = [], total = null, paid = null;
+  let orphan = null, orphans = 0;   // orphan = product line printed without a price
+  let last = null;     // the name that a price on a line of its own belongs to
+  let open = [];       // names without a price since the last item
+  let held = [];       // prices on a line of their own, printed before their name
+  let next = null;     // what a price on a line of its own is after "Total" or "VAT"
+  let counted = false, twice = null;   // "1", "799,00", "799,00": a number, the price of one and the price of the line
+  const cents = v => Math.round(v * 100);
+  const sum = () => items.reduce((a, i) => a + cents(i.price), 0);
   const amount = m => (!zeroDec && m[2] ? -Math.abs(toNum(m[1])) : toNum(m[1], zeroDec));   // "10,00-" is a discount
+  const match = l => l.match(zeroDec ? INT_PRICE : PRICE);
+  const clean = l => l.replace(/[|*]+/g, ' ').trim();
+  const add = (name, price, m) => {
+    const alt = !zeroDec && m && m[1].match(/^\d{1,2} (\d{3}[.,]\d{2})$/);   // "PRINTER 1 399,00" can be one printer for 399
+    items.push(alt ? { name, price, alt: toNum(alt[1]) } : { name, price });
+    last = next = twice = null; open = []; counted = false;
+  };
+  const found = o => { if (o.orphan) orphans--; if (orphan === o) orphan = null; };   // it has a price after all
   const lines = text.split('\n');
   const firstSep = lines.findIndex(l => /^\s*[-=_]{8,}\s*$/.test(l));
-  lines.forEach((raw, idx) => { lines[idx] = { raw, idx }; });
-  for (const { raw, idx } of lines) {
-    if (total !== null) break;
-    const line = raw.replace(/[|*]+/g, ' ').trim();
+  let end = lines.length;
+  for (let idx = 0; idx < lines.length; idx++) {
+    const raw = lines[idx], line = clean(raw);
     if (!line) continue;
-    const m = line.match(zeroDec ? INT_PRICE : PRICE);
+    const m = match(line);
     if (QTY_ONLY.test(raw)) {   // "2st*18,50 37,00": the price of the line above when that had none, otherwise only a detail
-      if (m && orphan && orphan.idx === idx - 1) {
-        items.push({ name: orphan.name, price: amount(m) });
-        orphan = null; orphans--;
-      }
+      if (m && last) { found(last); add(last.name, amount(m)); }
       continue;
     }
     if (!m) {
-      // a product name with no price inside the item area (after the header line)
-      if ((firstSep >= 0 ? idx > firstSep : items.length > 0) && LETTER.test(line) && line.length <= 40 &&
-          !isSkip(line) && !isTotal(line) && !PROMO.test(line) && !/^[-=_\s]+$/.test(line) && !/^(rabatter|discounts?)\s*$/i.test(line)) {
-        orphan = { name: line, at: items.length, idx }; orphans++;
+      if (DETAIL.test(raw) || /^[-=_\s]+$/.test(line)) continue;
+      if (isTotal(line) || isSkip(line)) { next = isTotal(line) ? 'total' : 'skip'; last = null; continue; }
+      if (!LETTER.test(line)) { if (/^\d{1,3}$/.test(line)) counted = true; continue; }
+      if (line.length > 40 || PROMO.test(line) || /^(rabatter|discounts?)\s*$/i.test(line) || (items.length && line.length < 2)) continue;
+      const inside = firstSep >= 0 ? idx > firstSep : items.length > 0;   // in the item area, after the header line
+      next = null; counted = false;
+      if (inside && held.length) { add(line, held.shift()); continue; }
+      if (last && last.orphan && last.idx === idx - 1 && CONTINUES.test(line) && !CONTINUES.test(last.name)) {
+        last.name += ' ' + line; last.idx = idx;
+        continue;
       }
+      last = { name: line, at: items.length, idx, orphan: inside };
+      if (inside) { orphan = last; orphans++; open.push(last); }
       continue;
     }
     const price = amount(m);
     if (!Number.isFinite(price)) continue;
-    const name = line.slice(0, m.index)
+    let name = line.slice(0, m.index)
       .replace(/\s*\d+(?:[.,]\d+)?\s*(?:st|stk|pcs)?\s*[x×*]\s*\d+(?:[.,]\d{2})?\s*$/i, '')
+      .replace(/^\d{1,2}[.,]00\s+(?=\S)/, '')   // "1.00 Soup": how many
       .trim();
-    if (isTotal(line)) { total = price; break; }
-    if (isSkip(line) || !name || !LETTER.test(name)) continue;
+    if (!name && !zeroDec) {   // a price on a line of its own
+      if (next === 'total') { total = price; end = idx + 1; break; }
+      if (next === 'skip' || twice === price) { next = twice = null; continue; }
+      if (last) { const again = counted ? price : null; found(last); add(last.name, price); twice = again; }
+      else if (items.length) held.push(price);
+      continue;
+    }
+    if (MIX.test(line)) {
+      const of = open[0] || last;
+      open.forEach(found);
+      add(of ? of.name : name, price);
+      continue;
+    }
+    if (isTotal(line)) { total = price; end = idx + 1; break; }
+    if (items.length && PAY.test(line) && sum() === cents(price)) { paid = paid || { price, items: items.length, orphans }; continue; }
+    if (isSkip(line) || !name) { last = null; continue; }
     if (/^(\d{1,2}[:.]\d{2}|(kl|klokken|tid|time)[.:]?$)/i.test(name) || /\d{4}-\d{2}-\d{2}/.test(line)) continue; // times / dates
+    if (last && last.idx === idx - 1 && (!LETTER.test(name) || (last.orphan && CONTINUES.test(name) && !CONTINUES.test(last.name)))) {
+      found(last); name = last.name + ' ' + name;
+    }
+    if (!LETTER.test(name)) continue;
+    if (price === 0) { last = null; continue; }
     // Tilted photo: OCR put every price one line too high, from a price-less product line down to a
     // promo label ("WOW PRIS") that normally has no price → move those prices back down one line.
     if (PROMO.test(name) && orphan && items.length - orphan.at <= 12) {
       const run = items.splice(orphan.at);
-      const fixed = [{ name: orphan.name, price: run.length ? run[0].price : price }];
-      for (let k = 0; k < run.length; k++) fixed.push({ name: run[k].name, price: k + 1 < run.length ? run[k + 1].price : price });
-      items.push(...fixed);
-      orphan = null; orphans--;
+      const names = [orphan.name, ...run.map(r => r.name)], prices = [...run.map(r => r.price), price];
+      found(orphan);
+      names.forEach((n, k) => add(n, prices[k]));
       continue;
     }
-    items.push({ name, price });
+    add(name, price, m);
   }
-  const sum = Math.round(items.reduce((a, i) => a + i.price, 0) * 100) / 100;
+  if (total === null && paid) { total = paid.price; items = items.slice(0, paid.items); orphans = paid.orphans; }   // no total, only the payment
+  if (total !== null) {
+    const off = () => cents(total) - sum();
+    const alt = items.reduce((a, i) => a + (i.alt ? cents(i.price) - cents(i.alt) : 0), 0);
+    if (alt && off() === -alt) items.forEach(i => { if (i.alt) i.price = i.alt; });
+    if (held.length && off() === held.reduce((a, p) => a + cents(p), 0)) held.forEach(p => { items.push({ name: '?', price: p }); orphans++; });
+    // A tip written below the total
+    const tips = lines.slice(end).map(clean).map(l => [l, match(l)]).filter(([l, m]) => m && TIP.test(l.slice(0, m.index))).map(([, m]) => amount(m));
+    if (items.length && tips.length === 1 && tips[0] > 0 && (off() === 0 || off() === cents(tips[0]))) {
+      if (off() === 0) total = (cents(total) + cents(tips[0])) / 100;
+      items.push({ name: 'Tips', price: tips[0] });
+    }
+  }
+  items.forEach(i => { delete i.alt; });
   return {
-    items, total, sum, currency, orphans,
-    ok: total !== null && items.length > 0 && Math.abs(sum - total) < 0.015,
+    items, total, sum: sum() / 100, currency, orphans,
+    ok: total !== null && items.length > 0 && sum() === cents(total),
     ...detectWhen(text),
     store: detectStore(text),
   };
