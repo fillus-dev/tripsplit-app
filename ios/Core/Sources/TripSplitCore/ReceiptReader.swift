@@ -1,4 +1,5 @@
 #if canImport(Vision)
+import CoreImage
 import Foundation
 import ImageIO
 import Vision
@@ -18,9 +19,22 @@ public enum ReceiptReader {
     }
 
     public static func read(_ photos: [Data], hint: String?) async -> [ScannedReceipt] {
-        var texts: [String] = []
-        for photo in photos { texts.append((try? await text(in: photo, hint: hint)) ?? "") }
-        return await ScannedReceipt.read(texts: texts, hint: hint, model: guess)
+        let first = await once(photos, hint: hint, clearer: false)
+        guard first.isEmpty || first.contains(where: \.check) else { return first }
+        // Something does not add up. Look once more with the shadows and the creases taken away, and keep that only when it is better.
+        let second = await once(photos, hint: hint, clearer: true)
+        func wrong(_ r: [ScannedReceipt]) -> Int { r.filter(\.check).count }
+        return first.isEmpty || (second.count == first.count && wrong(second) < wrong(first)) ? second : first
+    }
+    private static func once(_ photos: [Data], hint: String?, clearer: Bool) async -> [ScannedReceipt] {
+        var all: [ReceiptRow] = [], texts: [String] = []
+        for (i, photo) in photos.enumerated() {
+            let found = (try? await rows(in: photo, number: i + 1, hint: hint, clearer: clearer)) ?? []
+            texts.append(found.map(\.text).joined(separator: "\n")); all += found
+        }
+        var read = await ScannedReceipt.read(texts: texts, hint: hint, model: guess)
+        for i in read.indices { read[i].locate(all) }
+        return read
     }
 
     /// The languages to look for, the likeliest first, as far as this device knows them.
@@ -32,9 +46,18 @@ public enum ReceiptReader {
     }
 
     static func text(in photo: Data, hint: String?) async throws -> String {
+        try await rows(in: photo, number: 1, hint: hint, clearer: false).map(\.text).joined(separator: "\n")
+    }
+    /// The same picture, like a clean scan.
+    private static func enhanced(_ image: CGImage) -> CGImage? {
+        guard let filter = CIFilter(name: "CIDocumentEnhancer") else { return nil }
+        filter.setValue(CIImage(cgImage: image), forKey: kCIInputImageKey)
+        return filter.outputImage.flatMap { CIContext().createCGImage($0, from: CGRect(x: 0, y: 0, width: image.width, height: image.height)) }
+    }
+    private static func rows(in photo: Data, number: Int, hint: String?, clearer: Bool) async throws -> [ReceiptRow] {
         try await Task.detached(priority: .userInitiated) {
             guard let source = CGImageSourceCreateWithData(photo as CFData, nil),
-                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return "" }
+                  let taken = CGImageSourceCreateImageAtIndex(source, 0, nil), let image = clearer ? enhanced(taken) : taken else { return [] }
             let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
             let turn = (info?[kCGImagePropertyOrientation] as? UInt32).flatMap(CGImagePropertyOrientation.init) ?? .up
             let request = VNRecognizeTextRequest()
@@ -46,13 +69,23 @@ public enum ReceiptReader {
 
             let sideways = [.left, .right, .leftMirrored, .rightMirrored].contains(turn)
             let w = Double(sideways ? image.height : image.width), h = Double(sideways ? image.width : image.height)
-            return ReceiptLayout.lines((request.results ?? []).compactMap { o in
-                guard let best = o.topCandidates(1).first else { return nil }
+            let pieces = (request.results ?? []).compactMap { o -> ReceiptLayout.Piece? in
+                let ways = o.topCandidates(4)
+                guard let best = ways.first else { return nil }
                 func at(_ p: CGPoint) -> (x: Double, y: Double) { (p.x * w, (1 - p.y) * h) }
                 let a = at(o.topLeft), b = at(o.topRight), c = at(o.bottomRight), d = at(o.bottomLeft)
-                return ReceiptLayout.Piece(text: best.string, x: (a.x + b.x + c.x + d.x) / 4, y: (a.y + b.y + c.y + d.y) / 4,
+                var piece = ReceiptLayout.Piece(text: best.string, x: (a.x + b.x + c.x + d.x) / 4, y: (a.y + b.y + c.y + d.y) / 4,
                                            width: hypot(b.x - a.x, b.y - a.y), height: hypot(d.x - a.x, d.y - a.y), angle: atan2(b.y - a.y, b.x - a.x))
-            })
+                let xs = [a.x, b.x, c.x, d.x], ys = [a.y, b.y, c.y, d.y]
+                piece.spot = ReceiptSpot(photo: number, x: xs.min()! / w, y: ys.min()! / h, width: (xs.max()! - xs.min()!) / w, height: (ys.max()! - ys.min()!) / h)
+                piece.others = ways.dropFirst().map(\.string); piece.faint = best.confidence < 0.5
+                return piece
+            }
+            return ReceiptLayout.rows(pieces).compactMap { row in
+                let spots = row.compactMap(\.spot)
+                guard let one = spots.first else { return nil }
+                return ReceiptRow(parts: row.map { .init(text: $0.text, others: $0.others, faint: $0.faint) }, spot: spots.reduce(one) { $0.with($1) })
+            }
         }.value
     }
 

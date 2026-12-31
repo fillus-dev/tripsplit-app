@@ -67,7 +67,7 @@ struct GroupView: View {
             await load()
             switch ProcessInfo.processInfo.environment["DEMO"] {
             case "bill": if let b = detail?.bills.first(where: { $0.items.count > 1 }) { sheet = .bill(b) }
-            case "photo": editing = Editing()
+            case "photo", "scan": editing = Editing()
             case "check", "split": editing = Editing(bill: detail?.bills.first { $0.items.count > 1 })
             case "more": sheet = .more
             case let name?: tab = Tab(rawValue: name) ?? .bills
@@ -369,8 +369,11 @@ struct ReceiptLine: View {
     let name: String
     let price: String
     var minus = false
+    /// Marked, because it is probably read wrong.
+    var unsure = false
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
+            if unsure { Image(systemName: "eye.fill").font(.footnote).foregroundStyle(Theme.warn).accessibilityLabel(t("Check this one", "เช็กรายการนี้", "Sjekk denne")) }
             Text(name).font(.system(.footnote, design: .monospaced).weight(.medium))
             Spacer(minLength: 0)
             Text(price).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(minus ? Theme.get : Theme.ink)

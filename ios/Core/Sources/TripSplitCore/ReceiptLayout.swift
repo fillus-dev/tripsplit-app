@@ -5,13 +5,19 @@ public enum ReceiptLayout {
     /// The middle of a piece and its size, in pixels, y growing downwards. `angle` is that of its baseline, in radians.
     public struct Piece: Sendable {
         public var text: String, x: Double, y: Double, width: Double, height: Double, angle: Double
+        /// For the way back to the photo.
+        var spot: ReceiptSpot?, others: [String] = [], faint = false
         public init(text: String, x: Double, y: Double, width: Double, height: Double, angle: Double = 0) {
             self.text = text; self.x = x; self.y = y; self.width = width; self.height = height; self.angle = angle
         }
     }
 
     public static func lines(_ pieces: [Piece]) -> String {
-        guard !pieces.isEmpty else { return "" }
+        rows(pieces).map { $0.map(\.text).joined(separator: "  ") }.joined(separator: "\n")
+    }
+
+    static func rows(_ pieces: [Piece]) -> [[Piece]] {
+        guard !pieces.isEmpty else { return [] }
         let straight = flat(withPoints(pieces)).sorted { $0.y < $1.y }
 
         var rows: [[Piece]] = []
@@ -27,8 +33,7 @@ public enum ReceiptLayout {
             if let best { rows[best.row].append(p) } else { rows.append([p]) }
         }
         return rows.sorted { mean($0) < mean($1) }
-            .map { $0.sorted { $0.x < $1.x }.map(\.text).joined(separator: "  ") }
-            .joined(separator: "\n")
+            .map { $0.sorted { $0.x < $1.x } }
     }
 
     private static let amount = Rx(#"^-?\d{1,3}(?: ?\d{3})*[.,]\d{2}$"#)

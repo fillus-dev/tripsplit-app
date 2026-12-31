@@ -53,6 +53,30 @@ final class WalkTests: XCTestCase {
         see("Emil pays you")
     }
 
+    func testCompareAReadingWithThePhoto() {
+        open("scan")
+        XCTAssertTrue(app.staticTexts["Did we read it right?"].waitForExistence(timeout: 60))
+        see("may not match the receipt 100%")
+        see("The receipt says 225.10 kr, but the items add up to 205.10 kr")
+        tap("Next")
+        see("choose which amount is right, first")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'OST'")).firstMatch.tap()
+        see("Line 3 of 4")
+        see("20 kr is missing")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "compare"; shot.lifetime = .keepAlways
+        add(shot)
+        let price = app.textFields["0"].firstMatch
+        price.tap()
+        price.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "109.80")
+        see("Adds up")
+        tap("Right, next")
+        see("Line 4 of 4")
+        tap("Done")
+        tap("Next")
+        see("How do you split it?")
+    }
+
     func testChangeAndDeleteABill() {
         open("bill")
         see("Fish soup")

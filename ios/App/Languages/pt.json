@@ -20,8 +20,6 @@
  "Is this right?": "Está certo?",
  "Did we read it right?": "Lemos direito?",
  "What did you pay for?": "O que você pagou?",
- "Compare the shop and the total with the receipt": "Compare a loja e o total com o recibo",
- "Not everything could be read with certainty. Please check.": "Nem tudo pôde ser lido com certeza. Confira, por favor.",
  "More details": "Mais detalhes",
  "The receipt says %@, but the items add up to %@. Which one is right?": "O recibo diz %@, mas os itens somam %@. Qual está certo?",
  "Adds up": "Confere",
@@ -213,5 +211,18 @@
  "Trip": "Viagem",
  "Group": "Grupo",
  "Language": "Idioma",
- "As on the phone": "Igual ao telefone"
+ "As on the phone": "Igual ao telefone",
+ "Compare with the photo": "Comparar com a foto",
+ "Line %lld of %lld": "Linha %lld de %lld",
+ "Photo of the receipt": "Foto do recibo",
+ "Check this one": "Confira esta",
+ "Drag and zoom the photo to find this line.": "Arraste e amplie a foto para achar esta linha.",
+ "Previous": "Anterior",
+ "Right, next": "Certo, próximo",
+ "%@ is missing before the items add up to %@": "Faltam %@ para os itens somarem %@",
+ "%@ too much for the items to add up to %@": "Sobram %@ para os itens somarem %@",
+ "Lay the receipt flat in good light, with all of it in the picture. Then it is read best.": "Deixe o recibo plano, com boa luz e inteiro na foto. Assim a leitura fica melhor.",
+ "The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.": "A leitura pode não bater 100% com o recibo. Toque em uma linha para vê-la na foto e corrigi-la.",
+ "Look at the lines one by one": "Veja as linhas uma a uma",
+ "Correct the items, or choose which amount is right, first.": "Primeiro corrija os itens ou escolha qual valor está certo."
 }

@@ -8,6 +8,11 @@ public struct BillDraft: Sendable, Equatable {
         public var price: Int
         public var shares: [Int]
         public var fixed: [Int: Int]
+        /// Where it was read, to compare with the photo.
+        public var photo: Data?
+        public var spot: ReceiptSpot?
+        /// Look at this one first.
+        public var unsure = false
         public init(name: String = "", price: Int = 0, shares: [Int], fixed: [Int: Int] = [:]) {
             self.name = name; self.price = price; self.shares = shares; self.fixed = fixed
         }
@@ -42,8 +47,10 @@ public struct BillDraft: Sendable, Equatable {
     public var keptPhotos: [Int] = []
     /// The reader was not sure about this receipt.
     public var check = false
-    /// The total printed on the receipt, when it differs from the sum of the items.
+    /// The total printed on the receipt.
     public var printedTotal: Int?
+    /// The printed total, as long as the items do not add up to it and nobody has decided which one is right.
+    public var mismatch: Int? { printedTotal.flatMap { total == nil && !items.isEmpty && $0 != itemSum ? $0 : nil } }
 
     public init(paidBy: Int, members: [Int], currency: String, at: Date = Date()) {
         self.paidBy = paidBy; people = members; self.currency = currency; self.at = Self.stamp.string(from: at)
@@ -76,11 +83,16 @@ public struct BillDraft: Sendable, Equatable {
         title = read.store ?? base.title
         place = read.store ?? base.place
         category = read.category ?? base.category
-        items = read.items.map { Item(name: $0.name, price: $0.price, shares: members) }
+        items = read.items.enumerated().map { i, line in
+            var item = Item(name: line.name, price: line.price, shares: members)
+            if read.spots.indices.contains(i), let spot = read.spots[i], photos.indices.contains(spot.photo - 1) { item.spot = spot; item.photo = photos[spot.photo - 1] }
+            item.unsure = read.unsure.contains(i)
+            return item
+        }
         if let date = read.date { at = "\(date)T\(read.time ?? String(base.at.suffix(5)))" }
         if let c = read.currency { currency = c }
         total = items.isEmpty ? read.total : nil
-        printedTotal = read.total.flatMap { !items.isEmpty && $0 != itemSum ? $0 : nil }
+        printedTotal = items.isEmpty ? nil : read.total
         check = read.check
         let own = read.photos.compactMap { photos.indices.contains($0 - 1) ? photos[$0 - 1] : nil }
         newPhotos = own.isEmpty ? photos : own

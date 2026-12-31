@@ -20,8 +20,6 @@
  "Is this right?": "这样对吗？",
  "Did we read it right?": "识别得对吗？",
  "What did you pay for?": "这笔钱花在哪里？",
- "Compare the shop and the total with the receipt": "请对照小票核对店名和总额",
- "Not everything could be read with certainty. Please check.": "有些内容不确定，请核对一下。",
  "More details": "更多详情",
  "The receipt says %@, but the items add up to %@. Which one is right?": "小票上是 %@，但各项合计为 %@。哪个正确？",
  "Adds up": "金额一致",
@@ -213,5 +211,18 @@
  "Trip": "旅行",
  "Group": "群组",
  "Language": "语言",
- "As on the phone": "跟随手机"
+ "As on the phone": "跟随手机",
+ "Compare with the photo": "与照片对照",
+ "Line %lld of %lld": "第 %lld 行，共 %lld 行",
+ "Photo of the receipt": "小票照片",
+ "Check this one": "请检查这一项",
+ "Drag and zoom the photo to find this line.": "拖动并放大照片，找到这一行。",
+ "Previous": "上一项",
+ "Right, next": "正确，下一项",
+ "%@ is missing before the items add up to %@": "还差 %@，各项合计才是 %@",
+ "%@ too much for the items to add up to %@": "多了 %@，各项合计应为 %@",
+ "Lay the receipt flat in good light, with all of it in the picture. Then it is read best.": "把小票放平，光线充足，并拍下整张，识别效果最好。",
+ "The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.": "识别结果可能与小票不是 100% 一致。点一行即可在照片中查看并更正。",
+ "Look at the lines one by one": "逐行查看",
+ "Correct the items, or choose which amount is right, first.": "请先更正各项，或选择正确的金额。"
 }

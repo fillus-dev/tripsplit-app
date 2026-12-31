@@ -28,6 +28,8 @@ struct BillEditor: View {
     @State private var reading = false
     @State private var busy = false
     @State private var problem: String?
+    @State private var comparing: Comparing?
+    private struct Comparing: Identifiable { let id = UUID(); var item: UUID? }
 
     private var group: String { detail.trip.currency }
     private var members: [Member] { detail.members }
@@ -60,7 +62,11 @@ struct BillEditor: View {
         .onChange(of: picked) { load(picked) }
         .fullScreenCover(isPresented: $camera) { DocumentCamera { read($0) }.ignoresSafeArea() }
         .sheet(isPresented: $paywall) { PaywallView() }
+        .fullScreenCover(item: $comparing) { CompareView(book: book, draft: $draft, id: $0.item) }
         .onAppear {
+            #if targetEnvironment(simulator)
+            if ProcessInfo.processInfo.environment["DEMO"] == "scan", step == .photo { read([demoReceipt()]) }
+            #endif
             if draft.id != nil { step = ProcessInfo.processInfo.environment["DEMO"] == "split" ? .split : .check }
         }
     }
@@ -81,6 +87,7 @@ struct BillEditor: View {
             .padding(24).frame(maxWidth: .infinity, minHeight: 280).background(Theme.card, in: RoundedRectangle(cornerRadius: 24))
             .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))).contentShape(Rectangle())
         }.buttonStyle(.plain)
+        Note(text: t("Lay the receipt flat in good light, with all of it in the picture. Then it is read best.", "วางบิลให้เรียบ แสงพอ และถ่ายให้เห็นครบทั้งใบ จะอ่านได้ตรงที่สุด", "Legg kvitteringen flatt i godt lys, med hele i bildet. Da leses den best."), icon: "lightbulb", info: true)
         if hasCamera { Button { allowed { picking = true } } label: { Label(t("Choose from photos", "เลือกจากอัลบั้ม", "Velg fra bilder"), systemImage: "photo.on.rectangle") }.buttonStyle(.ghost) }
         Button(t("No receipt? Type the amount", "ไม่มีบิล? พิมพ์ยอดเอง", "Ingen kvittering? Skriv beløpet")) { step = .check }.buttonStyle(LinkButtonStyle()).frame(maxWidth: .infinity)
         if !model.membership.unlimited {
@@ -113,8 +120,8 @@ struct BillEditor: View {
         reading = true
         Task {
             defer { reading = false }
-            let photos = images.compactMap(\.receiptPhoto), ids = members.map(\.id)
-            let found = await ReceiptReader.read(photos, hint: draft.currency)
+            let photos = images.compactMap { $0.receiptPhoto() }, ids = members.map(\.id)
+            let found = await ReceiptReader.read(images.compactMap { $0.receiptPhoto(longest: 4000, quality: 0.9) }, hint: draft.currency)
             guard !found.isEmpty else {
                 draft.newPhotos += photos
                 step = .check
@@ -147,16 +154,39 @@ struct BillEditor: View {
 
     @ViewBuilder private var check: some View {
         Question(text: draft.id != nil ? t("Is this right?", "ข้อมูลถูกไหม", "Stemmer dette?") : hasItems ? t("Did we read it right?", "เช็กว่าอ่านถูกไหม", "Leste vi riktig?") : t("What did you pay for?", "จ่ายค่าอะไร", "Hva betalte du for?"),
-                 sub: hasItems && draft.id == nil ? t("Compare the shop and the total with the receipt", "เทียบชื่อร้านกับยอดรวมก็พอ", "Sammenlign butikken og totalen med kvitteringen") : nil)
-        if let printed = draft.printedTotal { conflict(printed) } else if draft.check {
-            Note(text: t("Not everything could be read with certainty. Please check.", "อ่านได้ไม่ชัวร์ทั้งหมด ช่วยเช็กอีกที", "Ikke alt kunne leses sikkert. Sjekk gjerne."))
+                 sub: nil)
+        if hasItems && draft.id == nil && hasPhoto {
+            Note(text: t("The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.", "แอปอาจอ่านไม่ตรงกับบิล 100% แตะที่รายการเพื่อดูในรูปและแก้ได้เลย", "Lesingen stemmer kanskje ikke 100 % med kvitteringen. Trykk på en linje for å se den i bildet og rette den."), icon: draft.check ? "exclamationmark.triangle.fill" : "eye", info: !draft.check)
         }
+        if let printed = draft.mismatch { conflict(printed) }
+        if hasPhoto { compareButton }
         if hasItems { receipt } else { byHand }
         paid
         Button { withAnimation(.easeOut(duration: 0.15)) { details.toggle() } } label: {
             HStack(spacing: 8) { Image(systemName: "chevron.right").font(.footnote.weight(.bold)).rotationEffect(.degrees(details ? 90 : 0)); Text(t("More details", "รายละเอียดเพิ่ม", "Flere detaljer")) }
         }.buttonStyle(LinkButtonStyle(color: Theme.ink2)).padding(.top, 6)
         if details || draft.currency != group { moreDetails }
+    }
+
+    private var hasPhoto: Bool { !draft.newPhotos.isEmpty || !draft.keptPhotos.isEmpty }
+    /// The first one that is most likely wrong, or else the first one.
+    private func compare(_ item: UUID? = nil) { comparing = Comparing(item: item ?? (draft.items.first(where: \.unsure) ?? draft.items.first)?.id) }
+
+    private var compareButton: some View {
+        Button { compare() } label: {
+            HStack(spacing: 12) {
+                Group {
+                    if let data = draft.newPhotos.first { if let image = UIImage(data: data) { Image(uiImage: image).resizable().scaledToFill() } }
+                    else if let id = draft.keptPhotos.first { BillPhoto(book: book, id: id) }
+                }.frame(width: 52, height: 64).clipShape(RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(t("Compare with the photo", "เทียบกับรูป", "Sammenlign med bildet")).font(.display(17))
+                    Text(t("Look at the lines one by one", "ดูทีละรายการ", "Se på linjene én etter én")).font(.subheadline).foregroundStyle(Theme.ink2)
+                }.multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Chevron()
+            }.foregroundStyle(Theme.ink).padding(12).card().contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 
     private func conflict(_ printed: Int) -> some View {
@@ -178,14 +208,16 @@ struct BillEditor: View {
                     Text(longDay(String(draft.at.prefix(10))) + " · " + draft.at.suffix(5)).font(.subheadline).foregroundStyle(Theme.ink3)
                 }
                 Spacer()
-                if draft.id == nil && !draft.check && draft.printedTotal == nil && draft.total == nil && !draft.newPhotos.isEmpty {
+                if draft.id == nil && draft.printedTotal != nil && draft.mismatch == nil && draft.total == nil {
                     Label(t("Adds up", "ยอดตรง", "Stemmer"), systemImage: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.get).padding(.horizontal, 10).padding(.vertical, 5).background(Theme.getSoft, in: Capsule())
                 }
             }
             Amount(text: Money.text(draft.sum, draft.currency), size: 34).padding(.top, 8)
             if draft.currency != group, let r = draft.rate { Text("≈ " + Money.text(Int((Double(draft.sum) * r).rounded()), group)).font(.subheadline).foregroundStyle(Theme.ink3) }
             VStack(spacing: 0) {
-                if fixing { corrections } else { ForEach(draft.items) { ReceiptLine(name: $0.name, price: Money.text($0.price, draft.currency), minus: $0.price < 0) } }
+                if fixing { corrections } else { ForEach(draft.items) { item in
+                    Button { if hasPhoto { compare(item.id) } else { fixing = true } } label: { ReceiptLine(name: item.name, price: Money.text(item.price, draft.currency), minus: item.price < 0, unsure: item.unsure).contentShape(Rectangle()) }.buttonStyle(.plain)
+                } }
             }.padding(.top, 10)
             HStack {
                 if fixing { Button { draft.items.append(.init(shares: members.map(\.id))) } label: { Label(t("Add item", "เพิ่มรายการ", "Legg til vare"), systemImage: "plus") } }
@@ -352,6 +384,7 @@ struct BillEditor: View {
         }
     }
     private func goOn() {
+        if draft.mismatch != nil { problem = t("Correct the items, or choose which amount is right, first.", "แก้รายการ หรือเลือกยอดที่ถูกก่อน", "Rett varene, eller velg hvilket beløp som er riktig, først."); return }
         draft.items.removeAll { $0.name.trimmingCharacters(in: .whitespaces).isEmpty && $0.price == 0 }
         if !hasItems && draft.mode == .items { choose(.equal) }
         var d = draft
@@ -410,12 +443,12 @@ struct Spinner: View {
 
 private extension UIImage {
     /// Upright and small enough to store, large enough to read.
-    var receiptPhoto: Data? {
-        let scale = min(1, 2400 / max(size.width * self.scale, size.height * self.scale))
+    func receiptPhoto(longest: CGFloat = 2400, quality: CGFloat = 0.8) -> Data? {
+        let scale = min(1, longest / max(size.width * self.scale, size.height * self.scale))
         let to = CGSize(width: size.width * self.scale * scale, height: size.height * self.scale * scale)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        return UIGraphicsImageRenderer(size: to, format: format).image { _ in draw(in: CGRect(origin: .zero, size: to)) }.jpegData(compressionQuality: 0.8)
+        return UIGraphicsImageRenderer(size: to, format: format).image { _ in draw(in: CGRect(origin: .zero, size: to)) }.jpegData(compressionQuality: quality)
     }
 }
 

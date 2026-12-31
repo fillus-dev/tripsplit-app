@@ -20,8 +20,6 @@
  "Is this right?": "Stämmer det här?",
  "Did we read it right?": "Läste vi rätt?",
  "What did you pay for?": "Vad betalade du för?",
- "Compare the shop and the total with the receipt": "Jämför butiken och totalen med kvittot",
- "Not everything could be read with certainty. Please check.": "Allt kunde inte läsas säkert. Kontrollera gärna.",
  "More details": "Fler detaljer",
  "The receipt says %@, but the items add up to %@. Which one is right?": "Kvittot säger %@, men varorna blir %@. Vilket är rätt?",
  "Adds up": "Stämmer",
@@ -213,5 +211,18 @@
  "Trip": "Resa",
  "Group": "Grupp",
  "Language": "Språk",
- "As on the phone": "Som på telefonen"
+ "As on the phone": "Som på telefonen",
+ "Compare with the photo": "Jämför med bilden",
+ "Line %lld of %lld": "Rad %lld av %lld",
+ "Photo of the receipt": "Bild på kvittot",
+ "Check this one": "Kontrollera den här",
+ "Drag and zoom the photo to find this line.": "Dra och zooma i bilden för att hitta raden.",
+ "Previous": "Föregående",
+ "Right, next": "Rätt, nästa",
+ "%@ is missing before the items add up to %@": "%@ saknas innan varorna blir %@",
+ "%@ too much for the items to add up to %@": "%@ för mycket för att varorna ska bli %@",
+ "Lay the receipt flat in good light, with all of it in the picture. Then it is read best.": "Lägg kvittot plant i bra ljus, med hela kvittot i bilden. Då läses det bäst.",
+ "The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.": "Läsningen kanske inte stämmer med kvittot till 100 %. Tryck på en rad för att se den i bilden och rätta den.",
+ "Look at the lines one by one": "Titta på raderna en i taget",
+ "Correct the items, or choose which amount is right, first.": "Rätta varorna eller välj vilket belopp som stämmer först."
 }

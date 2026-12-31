@@ -12,6 +12,10 @@ public struct ScannedReceipt: Sendable, Equatable {
     public var category: Category?
     /// Something does not add up: a person should look.
     public var check: Bool
+    /// Where every item is on the photos, as far as it could be found again.
+    public var spots: [ReceiptSpot?] = []
+    /// The items that a person should look at first.
+    public var unsure: Set<Int> = []
 
     /// What a language model made of the text, when the rules were not enough.
     public struct Guess: Sendable {

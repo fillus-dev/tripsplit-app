@@ -20,8 +20,6 @@
  "Is this right?": "Er det rigtigt?",
  "Did we read it right?": "Læste vi rigtigt?",
  "What did you pay for?": "Hvad betalte du for?",
- "Compare the shop and the total with the receipt": "Sammenlign butikken og totalen med kvitteringen",
- "Not everything could be read with certainty. Please check.": "Ikke alt kunne læses med sikkerhed. Tjek venligst.",
  "More details": "Flere detaljer",
  "The receipt says %@, but the items add up to %@. Which one is right?": "Kvitteringen siger %@, men varerne giver %@. Hvad er rigtigt?",
  "Adds up": "Stemmer",
@@ -213,5 +211,18 @@
  "Trip": "Tur",
  "Group": "Gruppe",
  "Language": "Sprog",
- "As on the phone": "Som på telefonen"
+ "As on the phone": "Som på telefonen",
+ "Compare with the photo": "Sammenlign med billedet",
+ "Line %lld of %lld": "Linje %lld af %lld",
+ "Photo of the receipt": "Billede af kvitteringen",
+ "Check this one": "Tjek denne",
+ "Drag and zoom the photo to find this line.": "Træk og zoom i billedet for at finde linjen.",
+ "Previous": "Forrige",
+ "Right, next": "Rigtigt, næste",
+ "%@ is missing before the items add up to %@": "%@ mangler, før varerne giver %@",
+ "%@ too much for the items to add up to %@": "%@ for meget til, at varerne giver %@",
+ "Lay the receipt flat in good light, with all of it in the picture. Then it is read best.": "Læg kvitteringen fladt i godt lys, med det hele i billedet. Så læses den bedst.",
+ "The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.": "Aflæsningen passer måske ikke 100 % med kvitteringen. Tryk på en linje for at se den på billedet og rette den.",
+ "Look at the lines one by one": "Se på linjerne én ad gangen",
+ "Correct the items, or choose which amount is right, first.": "Ret varerne, eller vælg først, hvilket beløb der er rigtigt."
 }

@@ -20,8 +20,6 @@
  "Is this right?": "Est-ce correct ?",
  "Did we read it right?": "Avons-nous bien lu ?",
  "What did you pay for?": "Qu’avez-vous payé ?",
- "Compare the shop and the total with the receipt": "Comparez le magasin et le total avec le ticket",
- "Not everything could be read with certainty. Please check.": "Tout n’a pas pu être lu avec certitude. Merci de vérifier.",
  "More details": "Plus de détails",
  "The receipt says %@, but the items add up to %@. Which one is right?": "Le ticket indique %@, mais les articles font %@. Lequel est correct ?",
  "Adds up": "Total juste",
@@ -213,5 +211,18 @@
  "Trip": "Voyage",
  "Group": "Groupe",
  "Language": "Langue",
- "As on the phone": "Comme sur le téléphone"
+ "As on the phone": "Comme sur le téléphone",
+ "Compare with the photo": "Comparer avec la photo",
+ "Line %lld of %lld": "Ligne %lld sur %lld",
+ "Photo of the receipt": "Photo du ticket",
+ "Check this one": "À vérifier",
+ "Drag and zoom the photo to find this line.": "Déplacez et zoomez la photo pour trouver cette ligne.",
+ "Previous": "Précédent",
+ "Right, next": "Correct, suivant",
+ "%@ is missing before the items add up to %@": "Il manque %@ pour que les articles fassent %@",
+ "%@ too much for the items to add up to %@": "%@ de trop pour que les articles fassent %@",
+ "Lay the receipt flat in good light, with all of it in the picture. Then it is read best.": "Posez le ticket à plat, bien éclairé et entier sur la photo. La lecture sera meilleure.",
+ "The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.": "La lecture n’est peut-être pas exacte à 100 %. Touchez une ligne pour la voir sur la photo et la corriger.",
+ "Look at the lines one by one": "Voir les lignes une par une",
+ "Correct the items, or choose which amount is right, first.": "Corrigez d’abord les articles ou choisissez le bon montant."
 }

@@ -10,6 +10,40 @@ private func fixture<T: Decodable>(_ name: String) throws -> T {
 private func minor(_ v: Double) -> Int { Int((v * 100).rounded()) }
 
 final class CoreTests: XCTestCase {
+    private func located(_ lines: [String], others: [Int: [String]] = [:], photo: Data = Data([1])) async throws -> ScannedReceipt {
+        let read = await ScannedReceipt.read(texts: [lines.joined(separator: "\n")], hint: "NOK") { _ in nil }
+        var r = try XCTUnwrap(read.first)
+        r.locate(lines.enumerated().map { i, l in
+            ReceiptRow(parts: l.components(separatedBy: "  ").enumerated().map { .init(text: $1, others: $0 > 0 ? others[i] ?? [] : []) }, spot: ReceiptSpot(photo: 1, x: 0, y: Double(i), width: 1, height: 1))
+        })
+        return r
+    }
+    private let europris = ["VAREHUSET", "VARE  MVA%  SUM", "SJOKOLADE M/ NØTT", "2 stk á 49,90 kr  15  99,80", "VASKEPULVER 8 KG  25  129,00", "SPRAY 750 ML SP  25  49,90", "SKYLLEMIDDEL  25  32,90", "BALSAM 300 ML G  25  49,90", "Å BETALE  381,50"]
+    func testPointsAtTheLineThatIsProbablyWrong() async throws {
+        let r = try await located(europris)   // 52,90 was read as 32,90
+        XCTAssertEqual(r.items.map(\.price), [9980, 12900, 4990, 3290, 4990]); XCTAssertEqual(r.total, 38150)
+        XCTAssertEqual(r.spots.map { $0?.y }, [2, 4, 5, 6, 7]); XCTAssertEqual(r.spots.first??.height, 2)
+        XCTAssertEqual(r.unsure, [3]); XCTAssertTrue(r.check)
+
+        let photo = Data([7])
+        var d = BillDraft(r, photos: [photo], base: BillDraft(paidBy: 1, members: [1], currency: "NOK"), members: [1])
+        XCTAssertEqual(d.mismatch, 38150); XCTAssertEqual(d.items.map(\.unsure), [false, false, false, true, false]); XCTAssertEqual(d.items[3].photo, photo)
+        d.items[3].price = 5290
+        XCTAssertNil(d.mismatch); XCTAssertEqual(d.sum, 38150)
+        d.items[0].price = 100
+        XCTAssertEqual(d.mismatch, 38150)
+        d.total = 38150
+        XCTAssertNil(d.mismatch)
+    }
+    func testTakesTheOtherReadingThatAddsUp() async throws {
+        let r = try await located(europris, others: [6: ["32,00", "52,90"], 7: ["48,90"]])
+        XCTAssertEqual(r.items.map(\.price), [9980, 12900, 4990, 5290, 4990]); XCTAssertEqual(r.unsure, [3])
+        XCTAssertTrue(r.check)   // a person should still look, and it costs no reading
+    }
+    func testFindsTheSameItemTwice() async throws {
+        let r = try await located(["KIOSK", "KAFFE  30,00", "BOLLE  25,00", "KAFFE  30,00", "TOTALT  85,00"])
+        XCTAssertEqual(r.spots.map { $0?.y }, [1, 2, 3]); XCTAssertEqual(r.unsure, [])
+    }
     func testReadsLikeTheServer() throws {
         struct Case: Decodable {
             struct Line: Decodable { var name: String; var price: Double }

@@ -46,6 +46,17 @@ final class VisionTests: XCTestCase {
         XCTAssertEqual(r.first?.items.map { String($0.name.prefix(3)) }, ["AGU", "PIZ", "PIZ", "CAS", "JUL", "BRØ", "TOM", "HAN", "KJØ"])
         XCTAssertEqual(r.first?.total, 52763); XCTAssertEqual(r.first?.check, false)
     }
+    func testFindsTheItemsOnThePhotoAgain() async throws {
+        let photo = try picture([("FJORD MAT", ""), ("28.12.2026 17:42", ""), ("MELK LETT", "21,90"), ("BRØD GROVT", "38,50"), ("OST HVIT", "49,80"), ("TOTALT", "130,20")])
+        let read = await ReceiptReader.read([photo], hint: "NOK"), r = try XCTUnwrap(read.first)
+        XCTAssertTrue(r.check)
+        XCTAssertEqual(r.spots.count, 3)
+        for (i, spot) in r.spots.enumerated() {   // drawn 70 apart in a picture of 540, from 230 down
+            let s = try XCTUnwrap(spot)
+            XCTAssertEqual((s.y + s.height / 2) * 540, Double(218 + i * 70), accuracy: 20)
+            XCTAssertEqual(s.x * 900, 60, accuracy: 15); XCTAssertEqual((s.x + s.width) * 900, 840, accuracy: 15)
+        }
+    }
     func testReadsAThaiReceipt() async throws {
         let photo = try picture([("ร้านอาหารริมน้ำ", ""), ("30/12/2026 12:05", ""), ("ข้าวผัด", "80.00"), ("ต้มยำกุ้ง", "150.00"), ("รวมทั้งสิ้น", "230.00")])
         print("THAI:", try await ReceiptReader.text(in: photo, hint: "THB"))

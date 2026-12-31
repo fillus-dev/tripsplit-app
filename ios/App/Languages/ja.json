@@ -20,8 +20,6 @@
  "Is this right?": "これで合っていますか？",
  "Did we read it right?": "正しく読めていますか？",
  "What did you pay for?": "何の支払いですか？",
- "Compare the shop and the total with the receipt": "店名と合計をレシートと見比べてください",
- "Not everything could be read with certainty. Please check.": "確実に読めなかった部分があります。ご確認ください。",
  "More details": "詳細",
  "The receipt says %@, but the items add up to %@. Which one is right?": "レシートは %@、品目の合計は %@ です。どちらが正しいですか？",
  "Adds up": "合計一致",
@@ -213,5 +211,18 @@
  "Trip": "旅行",
  "Group": "グループ",
  "Language": "言語",
- "As on the phone": "端末と同じ"
+ "As on the phone": "端末と同じ",
+ "Compare with the photo": "写真と見比べる",
+ "Line %lld of %lld": "%lld行目（全%lld行）",
+ "Photo of the receipt": "レシートの写真",
+ "Check this one": "ここを確認",
+ "Drag and zoom the photo to find this line.": "写真を動かしたり拡大したりして、この行を探してください。",
+ "Previous": "前へ",
+ "Right, next": "正しい、次へ",
+ "%@ is missing before the items add up to %@": "あと%@で、品目の合計が%@になります",
+ "%@ too much for the items to add up to %@": "%@多いため、品目の合計が%@になりません",
+ "Lay the receipt flat in good light, with all of it in the picture. Then it is read best.": "明るい場所でレシートを平らに置き、全体を写すと、いちばん正確に読み取れます。",
+ "The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.": "読み取り結果はレシートと100%一致しないことがあります。行をタップすると、写真で確認して直せます。",
+ "Look at the lines one by one": "1行ずつ確認する",
+ "Correct the items, or choose which amount is right, first.": "先に品目を直すか、正しい金額を選んでください。"
 }

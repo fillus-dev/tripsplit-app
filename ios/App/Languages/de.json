@@ -20,8 +20,6 @@
  "Is this right?": "Stimmt das so?",
  "Did we read it right?": "Haben wir richtig gelesen?",
  "What did you pay for?": "Wofür hast du bezahlt?",
- "Compare the shop and the total with the receipt": "Vergleiche Laden und Summe mit dem Beleg",
- "Not everything could be read with certainty. Please check.": "Nicht alles konnte sicher gelesen werden. Bitte prüfen.",
  "More details": "Mehr Details",
  "The receipt says %@, but the items add up to %@. Which one is right?": "Auf dem Beleg steht %@, die Artikel ergeben aber %@. Was stimmt?",
  "Adds up": "Geht auf",
@@ -213,5 +211,18 @@
  "Trip": "Reise",
  "Group": "Gruppe",
  "Language": "Sprache",
- "As on the phone": "Wie auf dem iPhone"
+ "As on the phone": "Wie auf dem iPhone",
+ "Compare with the photo": "Mit dem Foto vergleichen",
+ "Line %lld of %lld": "Zeile %lld von %lld",
+ "Photo of the receipt": "Foto des Belegs",
+ "Check this one": "Bitte prüfen",
+ "Drag and zoom the photo to find this line.": "Verschiebe und zoome das Foto, um diese Zeile zu finden.",
+ "Previous": "Vorherige",
+ "Right, next": "Stimmt, weiter",
+ "%@ is missing before the items add up to %@": "Es fehlen %@, bis die Artikel %@ ergeben",
+ "%@ too much for the items to add up to %@": "%@ zu viel, damit die Artikel %@ ergeben",
+ "Lay the receipt flat in good light, with all of it in the picture. Then it is read best.": "Lege den Beleg flach hin, bei gutem Licht und ganz im Bild. So wird er am besten gelesen.",
+ "The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.": "Das Gelesene stimmt vielleicht nicht zu 100 % mit dem Beleg überein. Tippe auf eine Zeile, um sie im Foto zu sehen und zu korrigieren.",
+ "Look at the lines one by one": "Zeile für Zeile ansehen",
+ "Correct the items, or choose which amount is right, first.": "Korrigiere zuerst die Artikel oder wähle, welcher Betrag stimmt."
 }

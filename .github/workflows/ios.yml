@@ -31,11 +31,11 @@ jobs:
         # Several Macs at the same time, because every picture takes a while.
         include:
           - {name: light, device: iPhone, look: light, language: en, screens: empty groups bills settle shopping plan bill more}
-          - {name: steps, device: iPhone, look: light, language: en, screens: photo check split new settings paywall}
-          - {name: dark, device: iPhone, look: dark, language: th, screens: empty groups bills settle bill photo check split settings}
+          - {name: steps, device: iPhone, look: light, language: en, screens: photo scan check split new settings paywall}
+          - {name: dark, device: iPhone, look: dark, language: th, screens: empty groups bills settle bill photo scan check split settings}
           - {name: ipad, device: iPad, look: light, language: nb, screens: groups bills settle split bill}
-          - {name: europe, device: iPhone, look: light, language: sv da de fr, screens: groups bills settle photo split settings}
-          - {name: world, device: iPhone, look: light, language: es pt-BR ja zh-Hans, screens: groups bills settle photo split settings}
+          - {name: europe, device: iPhone, look: light, language: sv da de fr, screens: groups bills settle photo scan split settings}
+          - {name: world, device: iPhone, look: light, language: es pt-BR ja zh-Hans, screens: groups bills settle photo scan split settings}
     defaults:
       run:
         working-directory: ios
@@ -64,7 +64,7 @@ jobs:
             xcrun simctl terminate "$id" no.fillus.fillsplit 2>/dev/null || true
             if [ $screen = empty ]; then unset SIMCTL_CHILD_DEMO; else export SIMCTL_CHILD_DEMO=$screen; fi
             xcrun simctl launch "$id" no.fillus.fillsplit -AppleLanguages "($language)"
-            sleep 6
+            if [ $screen = scan ]; then sleep 20; else sleep 6; fi
             xcrun simctl spawn "$id" launchctl list | grep no.fillus.fillsplit  # fails if the app has crashed
             xcrun simctl io "$id" screenshot "build/screens/$language-$screen.png"
           done; done
@@ -89,7 +89,7 @@ jobs:
           set -o pipefail
           xcodebuild test -project FillSplit.xcodeproj -scheme FillSplit -derivedDataPath build/dd -resultBundlePath build/walk.xcresult \
             -destination "id=$id" CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual | grep -E "error:|Test Case|TEST|t = .*(Tap|Find)" || exit 1
-      - if: failure()
+      - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with: {name: walk, path: ios/build/walk.xcresult, retention-days: 7}
   release:
