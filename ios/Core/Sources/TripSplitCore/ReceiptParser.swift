@@ -26,7 +26,7 @@ public enum ReceiptParser {
     private static let price = Rx(#"(?:^|\s)(-?\s?[$€£฿]?\s?-?(?:\d{1,3}(?:[ .,'\u00a0]\d{3})+|\d+)[,.]\d{2})['’`´]?(-(?!\S))?(?:\s+-)?\s*(?:kr|nok|sek|dkk|eur|usd|gbp|thb|chf|€|฿|บาท|,-)?\s*[A-Z]?\s*$"#)
     private static let wholePrice = Rx(#"(?:^|\s)[¥￥₩]?\s?(-?\d{1,3}(?:[,.]\d{3})+|-?\d{2,7})\s*(?:円|원|yen|krw|jpy)?\s*$"#)
     private static func word(_ list: String) -> Rx { Rx(#"(?<![\p{L}\p{N}])(?:"# + list + #")(?![\p{L}\p{N}])"#) }
-    private static let totalWord = word(#"totalt?|totale|total|sum|summa|summe|totalbeløp|totalsum|estimert\s*kostnad|[åa]\s*betale|att\s*betala|betalt|amount\s*due|to\s*pay|totaal|gesamt|gesamtbetrag|zu\s*zahlen|net\s*à\s*payer|importe"#)
+    private static let totalWord = word(#"totalt?|totale|total|sum|summa|summe|totalbeløp|totalsum|estimert\s*kostnad|betale|att\s*betala|betalt|amount\s*due|to\s*pay|totaal|gesamt|gesamtbetrag|zu\s*zahlen|net\s*à\s*payer|importe"#)
     private static let totalAsian = Rx("合計|お会計|합계|รวมทั้งสิ้น|ยอดรวม|ยอดสุทธิ|รวมเงิน")
     private static let notTotal = Rx(#"rabatt|discount|ส่วนลด|小計|s?u?b[\s-]?total|mellomsum|delsum|^\s*(mva|moms|vat|netto|net)(?![\p{L}\p{N}])"#)
     private static let skipWord = word(#"s?u?b[\s-]?total|delsum|mellomsum|mva|moms|vat|mwst|tva|iva|tax\s*incl|netto|brutto|summering|spart|sparte|sparat|du\s*sparer|kortköp|kortkjøp|bankkort|kontant|tillbaka|växel|veksel|change|cash|card|visa|mastercard|amex|belopp|bel[øo]p|rabatter\s*detta|avrunding|öresavrundning|tips?\s*suggest"#)
@@ -38,6 +38,14 @@ public enum ReceiptParser {
     private static let detailPriced = Rx(#"^(antall|rabatt)\s*:.*\d[.,]\d{2}"#)
     /// "Salgskvittering 1204 28.12.2026 16:30"
     private static let header = Rx(#"(kvittering|kvitto|receipt).*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}"#)
+    /// "2 stk á", when the rest of the line was read apart
+    private static let quantityPart = Rx(#"^\d+\s*(st|stk|pcs)\s*[aáàâ@]?$"#)
+    /// "VARE  MVA%  SUM"
+    private static let vatHeading = Rx(#"\b(vare|varer|beskrivelse|artikkel)\b.*\bmva\b"#)
+    private static let vatThousand = Rx(#"^\s*(?:12|15|25) (\d{3}[.,]\d{2})$"#)
+    private static let vatBehind = Rx(#"\s+(?:0|12|15|25)\s*%?$"#)
+    private static let cardPaid = Rx(#"^(kort\s?betaling|bank\s?axept|bank)\s*:?$"#)
+    private static let part = Rx(#"\d+(?:[ .]\d{3})*[.,]\d{2}(?!\d)"#)
     /// The price of a group of lines whose own prices are in brackets.
     private static let mix = Rx(#"^sum\s+mix(?![\p{L}\p{N}])"#)
     private static let payment = word(#"bank|bank\s?axept|kort|kort\s?betaling|betalingsterminal|vipps|swish|bankkort|card|visa|mastercard|amex|cash|kontant"#)
@@ -52,7 +60,7 @@ public enum ReceiptParser {
     private static func continues(_ l: String) -> Bool { small.hits(l) || size.hits(l) }
     private static func goesOn(_ l: String, _ o: Open) -> Bool { continues(l) && (!continues(o.name) || (size.hits(l) && !space.hits(l))) }
     private static let countInFront = Rx(#"^\d{1,2}[.,]00\s+(?=\S)"#)
-    private static let countOrThousand = Rx(#"^\d{1,2} (\d{3}[.,]\d{2})$"#)
+    private static let countOrThousand = Rx(#"^\s*\d{1,2} (\d{3}[.,]\d{2})$"#)
     private static let number = Rx(#"^\d{1,3}$"#)
     private static let promo = Rx(#"^(wow\s*pris|kampanj|kampanje|tilbud|erbjudande|extrapris|medlemspris|klubbpris|superpris|veckans\s*pris|ukens\s*pris|lavpris|nedsatt|rea)(?![\p{L}\p{N}])"#)
     private static let letter = Rx(#"[a-zà-ÿæøåäöü\u0e00-\u0e7f\u3040-\u9fff\uac00-\ud7af]"#)
@@ -113,6 +121,7 @@ public enum ReceiptParser {
         var label: (name: String, line: Int)?   // "TILBUD VITAMILK Soy milk": a promo label, or the first half of a name
         var first: String?, joins = 0           // what may be the first half of the first name, and how often this receipt breaks its names
         var aboves: [Open?] = []                // for every item, a long line without a price right above it
+        var vatColumn = false, printed: Int?    // the total from the payment or the VAT table, when the line with the total was not read
         var counted = false, twice: Int?   // "1", "799,00", "799,00": a number, the price of one and the price of the line
         func clean(_ l: String) -> String { bars.replace(l, " ").trimmingCharacters(in: .whitespacesAndNewlines) }
         func match(_ l: String) -> Rx.Match? { (whole ? wholePrice : price).first(l) }
@@ -145,7 +154,9 @@ public enum ReceiptParser {
                 if let value = m.flatMap(value), let o = last { found(o); add(o.name, value, above: o.above) }
                 continue
             }
+            if vatHeading.hits(line) { vatColumn = true }
             guard let m else {
+                if quantityPart.hits(line) { if let o = last, o.line == i - 1 { o.line = i }; continue }
                 if detail.hits(raw) || onlyLines.hits(line) { continue }
                 if isTotal(line) || isSkip(line) { next = isTotal(line); last = nil; continue }
                 if !letter.hits(line) { if number.hits(line) { counted = true }; continue }
@@ -164,7 +175,7 @@ public enum ReceiptParser {
                 if inside { orphan = o; r.orphans += 1; open.append(o) }
                 continue
             }
-            guard let value = value(m) else { continue }
+            guard var value = value(m) else { continue }
             var name = countInFront.replace(quantityBehind.replace(m.before, ""), "").trimmingCharacters(in: .whitespacesAndNewlines)
             if name.isEmpty, !whole {   // a price on a line of its own
                 if next == true { r.total = value; end = i + 1; break }
@@ -175,7 +186,17 @@ public enum ReceiptParser {
                 } else if !r.items.isEmpty { held.append(value) }
                 continue
             }
+            var ownPrice = false
+            if vatColumn {   // "WASHING POWDER 25 129,00": 25 % VAT, not 25 thousand
+                if let own = vatThousand.first(m[1] ?? "").flatMap({ amount($0[1] ?? "", whole: false) }) { value = own; ownPrice = true } else { name = vatBehind.replace(name, "") }
+            }
             if header.hits(name) { continue }
+            let parts = part.all(name).compactMap { amount($0, whole: false) }
+            if !parts.isEmpty, !word3.hits(name) {   // only amounts: "49,90 kr  99,80" is about the name above, "395,46 91,04 486,50" is the VAT table
+                if parts.count > 1, parts.suffix(2).reduce(0, +) == value { printed = max(printed ?? 0, value); last = nil }
+                else if let o = last { found(o); add(o.name, value, above: o.above) }
+                continue
+            }
             if detailPriced.hits(name) {
                 if let o = last { found(o); add(o.name, value, above: o.above) } else if !r.items.isEmpty { held.append(value) }
                 continue
@@ -188,6 +209,7 @@ public enum ReceiptParser {
             }
             if isTotal(line) { r.total = value; end = i + 1; break }
             if !r.items.isEmpty, payment.hits(line), r.sum == value { paid = paid ?? (value, r.items.count, r.orphans); continue }
+            if !r.items.isEmpty, cardPaid.hits(name) { printed = max(printed ?? 0, value); last = nil; continue }
             if isSkip(line) || name.isEmpty { last = nil; continue }
             if timeName.hits(name) || isoDate.hits(line) { continue }
             var above = last.flatMap { $0.line == i - 1 ? $0 : nil }
@@ -205,12 +227,13 @@ public enum ReceiptParser {
                 for (n, p) in zip([o.name] + run.map(\.name), run.map(\.price) + [value]) { add(n, p) }
                 continue
             }
-            add(name, value, m, above: above)
+            add(name, value, ownPrice ? nil : m, above: above)
         }
         if r.total == nil, let paid {   // no total, only the payment
             r.total = paid.price; r.orphans = paid.orphans
             r.items.removeSubrange(paid.items...); others.removeSubrange(paid.items...)
         }
+        if r.total == nil { r.total = printed }
         if let total = r.total {
             var less = 0
             for (item, other) in zip(r.items, others) { if let other { less += item.price - other } }

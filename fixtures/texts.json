@@ -148,5 +148,15 @@
   "name": "bar codes between the names",
   "hint": "NOK",
   "text": "MATHALLEN\nEPLER 15% 18,42\nArt/GTIN 2300000000006\nTOMAT 250GR 15% 19,90\nArt/GTIN 7040000000009\nREKER 15% 35,90\nTotalt 74,22"
+ },
+ {
+  "name": "vat table when the total was not read",
+  "hint": "NOK",
+  "text": "VAREHUSET\nVARE  MVA%  SUM\nSJOKOLADE M/ NØTT\n2 stk á  49,90 kг  15  99,80\nVASKEPULVER 8 KG  25 129,00\nSPRAY 750 ML SP  25  49,90\nBALSAM 300 ML G  49,90\n486\n78,26  11,74  90,00\n285,80îš  42,80  328,60"
+ },
+ {
+  "name": "unit price apart from the quantity",
+  "hint": "NOK",
+  "text": "VAREHUSET\nVARE  MVA%  SUM\nSJOKOLADE M/ NØTT\n2 stk á\n49,90 kг  15  99,80\nVASKEPULVER 8 KG  25 129,00\nSPRAY 750 ML SP  25  49,90\nBALSAM 300 ML G  49,90\nÅ BETALE  328,60\nKORT BETALING  328,60"
  }
 ]

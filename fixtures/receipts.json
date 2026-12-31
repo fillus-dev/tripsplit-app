@@ -851,5 +851,71 @@
    "ok": true,
    "orphans": 0
   }
+ },
+ {
+  "name": "vat table when the total was not read",
+  "hint": "NOK",
+  "text": "VAREHUSET\nVARE  MVA%  SUM\nSJOKOLADE M/ NØTT\n2 stk á  49,90 kг  15  99,80\nVASKEPULVER 8 KG  25 129,00\nSPRAY 750 ML SP  25  49,90\nBALSAM 300 ML G  49,90\n486\n78,26  11,74  90,00\n285,80îš  42,80  328,60",
+  "want": {
+   "items": [
+    {
+     "name": "SJOKOLADE M/ NØTT",
+     "price": 99.8
+    },
+    {
+     "name": "VASKEPULVER 8 KG",
+     "price": 129
+    },
+    {
+     "name": "SPRAY 750 ML SP",
+     "price": 49.9
+    },
+    {
+     "name": "BALSAM 300 ML G",
+     "price": 49.9
+    }
+   ],
+   "total": 328.6,
+   "sum": 328.6,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "VAREHUSET",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "unit price apart from the quantity",
+  "hint": "NOK",
+  "text": "VAREHUSET\nVARE  MVA%  SUM\nSJOKOLADE M/ NØTT\n2 stk á\n49,90 kг  15  99,80\nVASKEPULVER 8 KG  25 129,00\nSPRAY 750 ML SP  25  49,90\nBALSAM 300 ML G  49,90\nÅ BETALE  328,60\nKORT BETALING  328,60",
+  "want": {
+   "items": [
+    {
+     "name": "SJOKOLADE M/ NØTT",
+     "price": 99.8
+    },
+    {
+     "name": "VASKEPULVER 8 KG",
+     "price": 129
+    },
+    {
+     "name": "SPRAY 750 ML SP",
+     "price": 49.9
+    },
+    {
+     "name": "BALSAM 300 ML G",
+     "price": 49.9
+    }
+   ],
+   "total": 328.6,
+   "sum": 328.6,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "VAREHUSET",
+   "ok": true,
+   "orphans": 0
+  }
  }
 ]

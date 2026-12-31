@@ -84,7 +84,7 @@ const redact = text => text.split('\n')
 const word = list => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, 'iu');
 const PRICE = /(?:^|\s)(-?\s?[$€£฿]?\s?-?(?:\d{1,3}(?:[ .,'\u00a0]\d{3})+|\d+)[,.]\d{2})['’`´]?(-(?!\S))?(?:\s+-)?\s*(?:kr|nok|sek|dkk|eur|usd|gbp|thb|chf|€|฿|บาท|,-)?\s*[A-Z]?\s*$/i;
 const INT_PRICE = /(?:^|\s)[¥￥₩]?\s?(-?\d{1,3}(?:[,.]\d{3})+|-?\d{2,7})\s*(?:円|원|yen|krw|jpy)?\s*$/i; // zero-decimal currencies
-const TOTAL = word('totalt?|totale|total|sum|summa|summe|totalbeløp|totalsum|estimert\\s*kostnad|[åa]\\s*betale|att\\s*betala|betalt|amount\\s*due|to\\s*pay|totaal|gesamt|gesamtbetrag|zu\\s*zahlen|net\\s*à\\s*payer|importe');
+const TOTAL = word('totalt?|totale|total|sum|summa|summe|totalbeløp|totalsum|estimert\\s*kostnad|betale|att\\s*betala|betalt|amount\\s*due|to\\s*pay|totaal|gesamt|gesamtbetrag|zu\\s*zahlen|net\\s*à\\s*payer|importe');
 const TOTAL_ASIAN = /合計|お会計|합계|รวมทั้งสิ้น|ยอดรวม|ยอดสุทธิ|รวมเงิน/;
 const NOT_TOTAL = /rabatt|discount|ส่วนลด|小計|s?u?b[\s-]?total|mellomsum|delsum|^\s*(mva|moms|vat|netto|net)(?![\p{L}\p{N}])/iu;
 const isTotal = l => (TOTAL.test(l) || TOTAL_ASIAN.test(l)) && !NOT_TOTAL.test(l);
@@ -95,6 +95,9 @@ const QTY_ONLY = /^\s*\d+(?:[.,]\d+)?\s*(?:(?:st|stk|pcs|x|kg)?\s*[x×*]\s*(?:kr
 const DETAIL = /^\s*(antall|rabatt)\s*:|\d{8}|\/\s?(stk?|kg|pcs)\s*$|\(\s*-?\s*\d+[.,]\d{2}\s*\)\s*$|^\s*\(\s*\d+(?:[.,]\d+)?\s*[x×*].*\)\s*$/i;   // about another line, or a bar code
 const DETAIL_PRICED = /^(antall|rabatt)\s*:.*\d[.,]\d{2}/i;   // and the price of the line landed on it
 const HEADER = /(kvittering|kvitto|receipt).*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/i;   // "Salgskvittering 1204 28.12.2026 16:30"
+const QTY_PART = /^\d+\s*(st|stk|pcs)\s*[aáàâ@]?$/i;   // "2 stk á", when the rest of the line was read apart
+const VAT_COLUMN = /\b(vare|varer|beskrivelse|artikkel)\b.*\bmva\b/i;   // "VARE  MVA%  SUM"
+const CARD_PAID = /^(kort\s?betaling|bank\s?axept|bank)\s*:?$/i;
 const MIX = /^sum\s+mix(?![\p{L}\p{N}])/iu;   // the price of a group of lines whose own prices are in brackets
 const PAY = word('bank|bank\\s?axept|kort|kort\\s?betaling|betalingsterminal|vipps|swish|bankkort|card|visa|mastercard|amex|cash|kontant');
 const TIP = /^\s*(tips?|driks)\s*:?\s*$/i;
@@ -159,6 +162,7 @@ function parseReceipt(text, currencyHint) {
   let next = null;     // what a price on a line of its own is after "Total" or "VAT"
   let label = null;    // "TILBUD VITAMILK Soy milk": a promo label, or the first half of a name
   let first = null, joins = 0;   // what may be the first half of the first name, and how often this receipt breaks its names
+  let vatColumn = false, printed = null;   // the total from the payment or the VAT table, when the line with the total was not read
   let counted = false, twice = null;   // "1", "799,00", "799,00": a number, the price of one and the price of the line
   const cents = v => Math.round(v * 100);
   const sum = () => items.reduce((a, i) => a + cents(i.price), 0);
@@ -166,7 +170,7 @@ function parseReceipt(text, currencyHint) {
   const match = l => l.match(zeroDec ? INT_PRICE : PRICE);
   const clean = l => l.replace(/[|*]+/g, ' ').trim();
   const add = (name, price, m, above) => {
-    const alt = !zeroDec && m && m[1].match(/^\d{1,2} (\d{3}[.,]\d{2})$/);   // "PRINTER 1 399,00" can be one printer for 399
+    const alt = !zeroDec && m && m[1].match(/^\s*\d{1,2} (\d{3}[.,]\d{2})$/);   // "PRINTER 1 399,00" can be one printer for 399
     items.push({ name, price, alt: alt ? toNum(alt[1]) : undefined, above: above && above.orphan && above.name.length >= 20 ? above : undefined });
     last = next = twice = null; open = []; counted = false;
   };
@@ -192,7 +196,9 @@ function parseReceipt(text, currencyHint) {
       if (m && last) { found(last); add(last.name, amount(m), null, last.above); }
       continue;
     }
+    if (VAT_COLUMN.test(line)) vatColumn = true;
     if (!m) {
+      if (QTY_PART.test(line)) { if (last && last.idx === idx - 1) last.idx = idx; continue; }
       if (DETAIL.test(raw) || /^[-=_\s]+$/.test(line)) continue;
       if (isTotal(line) || isSkip(line)) { next = isTotal(line) ? 'total' : 'skip'; last = null; continue; }
       if (!LETTER.test(line)) { if (/^\d{1,3}$/.test(line)) counted = true; continue; }
@@ -209,7 +215,7 @@ function parseReceipt(text, currencyHint) {
       if (inside) { orphan = last; orphans++; open.push(last); }
       continue;
     }
-    const price = amount(m);
+    let price = amount(m);
     if (!Number.isFinite(price)) continue;
     let name = line.slice(0, m.index)
       .replace(/\s*\d+(?:[.,]\d+)?\s*(?:st|stk|pcs)?\s*[x×*]\s*\d+(?:[.,]\d{2})?\s*$/i, '')
@@ -222,7 +228,17 @@ function parseReceipt(text, currencyHint) {
       else if (items.length) held.push(price);
       continue;
     }
+    if (vatColumn) {   // "WASHING POWDER 25 129,00": 25 % VAT, not 25 thousand
+      const own = m[1].match(/^\s*(?:12|15|25) (\d{3}[.,]\d{2})$/);
+      if (own) { price = toNum(own[1]); m[1] = own[1]; } else name = name.replace(/\s+(?:0|12|15|25)\s*%?$/, '');
+    }
     if (HEADER.test(name)) continue;
+    const parts = (name.match(/\d+(?:[ .]\d{3})*[.,]\d{2}(?!\d)/g) || []).map(p => cents(toNum(p)));
+    if (parts.length && !/\p{L}{3}/u.test(name)) {   // only amounts: "49,90 kr  99,80" is about the name above, "395,46 91,04 486,50" is the VAT table
+      if (parts.length > 1 && parts[parts.length - 1] + parts[parts.length - 2] === cents(price)) { printed = Math.max(printed || 0, price); last = null; }
+      else if (last) { found(last); add(last.name, price, null, last.above); }
+      continue;
+    }
     if (DETAIL_PRICED.test(name)) {
       if (last) { found(last); add(last.name, price, null, last.above); } else if (items.length) held.push(price);
       continue;
@@ -235,6 +251,7 @@ function parseReceipt(text, currencyHint) {
     }
     if (isTotal(line)) { total = price; end = idx + 1; break; }
     if (items.length && PAY.test(line) && sum() === cents(price)) { paid = paid || { price, items: items.length, orphans }; continue; }
+    if (items.length && CARD_PAID.test(name)) { printed = Math.max(printed || 0, price); last = null; continue; }
     if (isSkip(line) || !name) { last = null; continue; }
     if (/^(\d{1,2}[:.]\d{2}|(kl|klokken|tid|time)[.:]?$)/i.test(name) || /\d{4}-\d{2}-\d{2}/.test(line)) continue; // times / dates
     let above = last && last.idx === idx - 1 ? last : null;
@@ -255,6 +272,7 @@ function parseReceipt(text, currencyHint) {
     add(name, price, m, above);
   }
   if (total === null && paid) { total = paid.price; items = items.slice(0, paid.items); orphans = paid.orphans; }   // no total, only the payment
+  if (total === null) total = printed;
   if (total !== null) {
     const off = () => cents(total) - sum();
     const alt = items.reduce((a, i) => a + (i.alt ? cents(i.price) - cents(i.alt) : 0), 0);
