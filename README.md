@@ -18,6 +18,8 @@ The version in the App Store will have a few free readings a month and a subscri
 
 The app is called FillSplit. The server and the code inside keep the older name TripSplit.
 
+It speaks English, Norwegian, Swedish, Danish, German, French, Spanish, Portuguese, Thai, Japanese and Chinese. Corrections are welcome in `ios/App/Languages`. The first three languages of the app, English, Thai and Norwegian, are next to each other in the code.
+
 To build it on a Mac: `brew install xcodegen`, then `cd ios && xcodegen && open FillSplit.xcodeproj`. The core is tested with `swift test` in `ios/Core`, also on Linux. See [PRIVACY.md](PRIVACY.md).
 
 ## Run the server
