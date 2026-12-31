@@ -18,7 +18,7 @@
           "internalID" : "F1115E18",
           "introductoryOffer" : null,
           "localizations" : [
-            { "description" : "Read as many receipts as you like", "displayName" : "Unlimited monthly", "locale" : "en_US" }
+            { "description" : "Read as many receipts as you like", "displayName" : "Unlimited readings", "locale" : "en_US" }
           ],
           "productID" : "no.fillus.fillsplit.unlimited.monthly",
           "recurringSubscriptionPeriod" : "P1M",
