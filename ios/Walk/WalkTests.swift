@@ -1,4 +1,3 @@
-import StoreKitTest
 import XCTest
 
 /// Uses the app the way a person does, in groups that are thrown away afterwards.
@@ -204,23 +203,5 @@ final class WalkTests: XCTestCase {
         write("Sauna", in: app.textFields["Dinner by the harbour"])
         tap("Save")
         see("Sauna")
-    }
-
-    func testSubscribe() throws {
-        let store = try SKTestSession(configurationFileNamed: "FillSplit")
-        store.resetToDefaultState()
-        store.clearTransactions()
-        store.disableDialogs = true
-        open("settings")
-        tap("Get unlimited")
-        see("Read unlimited receipts")
-        let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Subscribe'")).firstMatch
-        let shown = buy.waitForExistence(timeout: 30)
-        let picture = XCTAttachment(screenshot: app.screenshot())  // also for App Review
-        picture.name = "subscription"; picture.lifetime = .keepAlways
-        add(picture)
-        XCTAssertTrue(shown, "no button to subscribe: " + app.debugDescription)
-        buy.tap()
-        tap("Manage subscription")
     }
 }

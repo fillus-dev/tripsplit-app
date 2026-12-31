@@ -8,6 +8,8 @@
 - **Whoever has the app from TestFlight reads without a limit** (`Membership.tester`, from `AppTransaction`). The App Store version keeps five free readings a month. The subscription can still be opened in Settings.
 - The subscription page has Apple's button to redeem a code, for free access given by Fill us (Fillus chose offer codes). In build 1.0 (41); not seen on a phone yet.
 - A date and time without a space between them ("28.12.202615:38") are read (app and web page). Live on split.fillus.no, and in build 1.0 (41).
+- `PRIVACY.md` says who is behind the app: organisation number, and where the business address is.
+- Tried and taken out again: a simulator walk that buys the subscription from a pretend App Store (`SKTestSession`). The page said "Subscription Unavailable", because a test outside the app's own process does not give it products. The purchase is still untested; it needs the Paid Apps Agreement and a TestFlight build.
 - Thai totals are found when the reader loses the tone marks ("รวมทังสิน").
 - **Groups can be shared with friends**: iPhones use the app, other phones open the link in the browser (`relay/public`). Everybody sees and changes the same group. It is encrypted on the phone, the key is only in the link, and the relay (`relay/`, Cloudflare Workers and D1) stores what it cannot read. "Change the link" encrypts everything again with a new key.
 - **Notifications** about new and changed bills, payments and reminders, on iPhones (through Apple) and in browsers (Web Push), with a choice of which ones. The relay does not see what they say.
