@@ -7,12 +7,13 @@ Split the bills of a trip, a home or a group of friends. Take a photo of the rec
 | Folder | What it is |
 |---|---|
 | `ios/` | The app for iPhone and iPad (SwiftUI, iOS 17 or later) |
+| `relay/` | Passes encrypted groups between phones, with a web page for phones without the app (Cloudflare Workers, D1) |
 | `server/` | TripSplit, the website and the API that friends share (Node, SQLite) |
 | `fixtures/` | Made-up receipts and bills with the right answers, so that the app and the server read and count alike |
 
 ## The app
 
-It works without a server: groups stay on the phone, and receipts are read on the phone with Apple's text recognition and the rules in `ios/Core`. To share a group, connect the app to a TripSplit server.
+It works without a server: groups stay on the phone, and receipts are read on the phone with Apple's text recognition and the rules in `ios/Core`. To share a group, send its link to your friends. The group is encrypted on the phone, and the relay in `relay/` cannot read it: see [SECURITY.md](SECURITY.md). You can also connect the app to a TripSplit server of your own.
 
 The version in the App Store will have a few free readings a month and a subscription for unlimited readings. That limit is in `ScanAllowance.swift`. If you build the app yourself, you may change it.
 
@@ -21,6 +22,10 @@ The app is called FillSplit. The server and the code inside keep the older name 
 It speaks English, Norwegian, Swedish, Danish, German, French, Spanish, Portuguese, Thai, Japanese and Chinese. Corrections are welcome in `ios/App/Languages`. The first three languages of the app, English, Thai and Norwegian, are next to each other in the code.
 
 To build it on a Mac: `brew install xcodegen`, then `cd ios && xcodegen && open FillSplit.xcodeproj`. The core is tested with `swift test` in `ios/Core`, also on Linux. See [PRIVACY.md](PRIVACY.md).
+
+## Run the relay
+
+`node relay/dev.mjs` starts it on your computer with Node 22.13 or later, at http://localhost:4400. To put it on Cloudflare, make a D1 database, load `relay/schema.sql`, and change the names in `relay/wrangler.jsonc`. Notifications on iPhones need a key from Apple, in the secrets `APNS_KEY` and `APNS_KEY_ID`. The address of the relay is in `ios/App/AppModel.swift` and `ios/FillSplit.entitlements`.
 
 ## Run the server
 
@@ -56,7 +61,7 @@ The models have their own licenses. With `openai` and `anthropic` the photos go 
 
 ## Tests
 
-`npm test` in `server/`. After a change in the reader or the split math, run `node fixtures/make.js`.
+`npm test` in `server/`, `node --test` in `relay/`. After a change in the reader or the split math, run `node fixtures/make.js`. After a change in the texts of the app or the web page, run `python relay/make-text.py`.
 
 ## License
 

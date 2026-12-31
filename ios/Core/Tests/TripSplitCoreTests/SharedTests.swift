@@ -51,7 +51,8 @@ final class SharedTests: XCTestCase {
         let passes = Passes(), kim = try phone(relay, passes), bo = try phone(relay)
         let stored = try await local.stored(own)
         let id = try await kim.share(stored, me: 1) { try await local.photo($0, trip: own) }
-        let secret = try XCTUnwrap(RoomKeys.secret(in: try await kim.link(id).absoluteString))
+        let link = try await kim.link(id).absoluteString
+        let secret = try XCTUnwrap(RoomKeys.secret(in: link))
         let seen = try await bo.look(secret)
         XCTAssertEqual(seen.members.map(\.name), ["Kim", "Bo"]); XCTAssertEqual(seen.joined, [1])
         let same = try await bo.join(secret, member: seen.members[1].id, name: "")
@@ -98,7 +99,8 @@ final class SharedTests: XCTestCase {
         try await bo.leave(id)
         let left = await bo.trips()
         XCTAssertTrue(left.isEmpty)
-        let new = try await bo.join(RoomKeys.secret(in: try await kim.link(moved).absoluteString)!, member: nil, name: "Bo again")
+        let newLink = try await kim.link(moved).absoluteString
+        let new = try await bo.join(RoomKeys.secret(in: newLink)!, member: nil, name: "Bo again")
         d = try await bo.detail(new)
         XCTAssertEqual(d.members.count, 3)
         try await kim.deleteTrip(moved)
