@@ -32,8 +32,8 @@ public enum ReceiptParser {
     private static let skipWord = word(#"s?u?b[\s-]?total|delsum|mellomsum|mva|moms|vat|mwst|tva|iva|tax\s*incl|netto|brutto|summering|spart|sparte|sparat|du\s*sparer|kortköp|kortkjøp|bankkort|kontant|tillbaka|växel|veksel|change|cash|card|visa|mastercard|amex|belopp|bel[øo]p|rabatter\s*detta|avrunding|öresavrundning|tips?\s*suggest"#)
     private static let skipAsian = Rx("小計|ภาษี|เงินสด|เงินทอน")
     private static let quantityOnly = Rx(#"^\s*\d+(?:[.,]\d+)?\s*(?:(?:st|stk|pcs|x|kg)?\s*[x×*]\s*(?:kr\s*)?|(?:st|stk|pcs)\s*[aáà@]\s*)\d"#)
-    /// About another line: how many, or a price in brackets.
-    private static let detail = Rx(#"^\s*(antall|rabatt)\s*:|/\s?(stk?|kg|pcs)\s*$|\(\s*-?\s*\d+[.,]\d{2}\s*\)\s*$|^\s*\(\s*\d+(?:[.,]\d+)?\s*[x×*].*\)\s*$"#)
+    /// About another line: how many, a price in brackets, or a bar code.
+    private static let detail = Rx(#"^\s*(antall|rabatt)\s*:|\d{8}|/\s?(stk?|kg|pcs)\s*$|\(\s*-?\s*\d+[.,]\d{2}\s*\)\s*$|^\s*\(\s*\d+(?:[.,]\d+)?\s*[x×*].*\)\s*$"#)
     /// The same, and the price of the line landed on it.
     private static let detailPriced = Rx(#"^(antall|rabatt)\s*:.*\d[.,]\d{2}"#)
     /// "Salgskvittering 1204 28.12.2026 16:30"
@@ -43,7 +43,14 @@ public enum ReceiptParser {
     private static let payment = word(#"bank|bank\s?axept|kort|kort\s?betaling|betalingsterminal|vipps|swish|bankkort|card|visa|mastercard|amex|cash|kontant"#)
     private static let tip = Rx(#"^\s*(tips?|driks)\s*:?\s*$"#)
     /// The second half of a long name.
-    private static let continues = Rx(#"^(\p{Ll}|\d+\s?(g|kg|ml|cl|dl|l|cm|pk|stk)(?![\p{L}\p{N}]))"#, caseless: false)
+    private static let small = Rx(#"^\p{Ll}"#, caseless: false)
+    /// "100g", "5x140g"
+    private static let size = Rx(#"^\d+\s?(g|kg|ml|cl|dl|l|cm|pk|stk)(?![\p{L}\p{N}])|^\d+\s?x\s?\d+\s?(g|kg|ml|cl|dl|l)(?![\p{L}\p{N}])"#, caseless: false)
+    private static let pack = Rx(#"^\d+\s?x\s?\d+\s?(g|kg|ml|cl|dl|l)(?![\p{L}\p{N}])"#, caseless: false)
+    private static let space = Rx(#"\s"#)
+    private static let word3 = Rx(#"\p{L}{3}"#)
+    private static func continues(_ l: String) -> Bool { small.hits(l) || size.hits(l) }
+    private static func goesOn(_ l: String, _ o: Open) -> Bool { continues(l) && (!continues(o.name) || (size.hits(l) && !space.hits(l))) }
     private static let countInFront = Rx(#"^\d{1,2}[.,]00\s+(?=\S)"#)
     private static let countOrThousand = Rx(#"^\d{1,2} (\d{3}[.,]\d{2})$"#)
     private static let number = Rx(#"^\d{1,3}$"#)
@@ -87,7 +94,9 @@ public enum ReceiptParser {
     private final class Open {
         var name: String, line: Int
         let at: Int, inside: Bool
-        init(_ name: String, at: Int, line: Int, inside: Bool) { self.name = name; self.at = at; self.line = line; self.inside = inside }
+        let above: Open?        // the line right above, also without a price
+        var front: String?      // the same for the first item, where the header can be right above
+        init(_ name: String, at: Int, line: Int, inside: Bool, above: Open? = nil) { self.name = name; self.at = at; self.line = line; self.inside = inside; self.above = above }
     }
 
     public static func parse(_ text: String, hint: String?) -> Result {
@@ -101,18 +110,23 @@ public enum ReceiptParser {
         var open: [Open] = []       // names without a price since the last item
         var held: [Int] = []        // prices on a line of their own, printed before their name
         var next: Bool?             // true after "Total", false after "VAT": what a price on a line of its own is then
+        var label: (name: String, line: Int)?   // "TILBUD VITAMILK Soy milk": a promo label, or the first half of a name
+        var first: String?, joins = 0           // what may be the first half of the first name, and how often this receipt breaks its names
+        var aboves: [Open?] = []                // for every item, a long line without a price right above it
         var counted = false, twice: Int?   // "1", "799,00", "799,00": a number, the price of one and the price of the line
         func clean(_ l: String) -> String { bars.replace(l, " ").trimmingCharacters(in: .whitespacesAndNewlines) }
         func match(_ l: String) -> Rx.Match? { (whole ? wholePrice : price).first(l) }
         func value(_ m: Rx.Match) -> Int? { amount(m[1] ?? "", whole: whole).map { !whole && m[2] != nil ? -abs($0) : $0 } }
-        func add(_ name: String, _ price: Int, _ m: Rx.Match? = nil) {
+        func add(_ name: String, _ price: Int, _ m: Rx.Match? = nil, above: Open? = nil) {
             r.items.append(ReceiptLine(name: name, price: price))
             others.append(whole ? nil : m.flatMap { countOrThousand.first($0[1] ?? "") }.flatMap { amount($0[1] ?? "", whole: false) })
+            aboves.append(above.flatMap { $0.inside && $0.name.utf16.count >= 20 ? $0 : nil })
             last = nil; next = nil; twice = nil; open = []; counted = false
         }
         func found(_ o: Open) {     // it has a price after all
             if o.inside { r.orphans -= 1 }
             if orphan === o { orphan = nil }
+            if let f = o.front, r.items.isEmpty { first = f }
         }
         let lines = text.components(separatedBy: "\n")
         let start = lines.firstIndex { separator.hits($0) }
@@ -121,23 +135,31 @@ public enum ReceiptParser {
             let line = clean(raw)
             if line.isEmpty { continue }
             let m = match(line)
-            if quantityOnly.hits(raw) {   // "2st*18,50 37,00": the price of the line above when that had none, otherwise only a detail
-                if let value = m.flatMap(value), let o = last { found(o); add(o.name, value) }
+            let inside = start.map { i > $0 } ?? !r.items.isEmpty   // in the item area, after the header line
+            if let l = label, l.line == i - 1, continues(line) {
+                let o = Open(l.name, at: r.items.count, line: l.line, inside: inside)
+                last = o
+                if inside { orphan = o; r.orphans += 1; open.append(o) }
+            }
+            if quantityOnly.hits(raw), !pack.hits(line) {   // "2st*18,50 37,00": the price of the line above when that had none, otherwise only a detail
+                if let value = m.flatMap(value), let o = last { found(o); add(o.name, value, above: o.above) }
                 continue
             }
             guard let m else {
                 if detail.hits(raw) || onlyLines.hits(line) { continue }
                 if isTotal(line) || isSkip(line) { next = isTotal(line); last = nil; continue }
                 if !letter.hits(line) { if number.hits(line) { counted = true }; continue }
+                if promo.hits(line), line.utf16.count <= 40, word3.hits(promo.replace(line, "")), !line.contains("%") { label = (line, i) }
                 if line.utf16.count > 40 || promo.hits(line) || discountHeading.hits(line) || (!r.items.isEmpty && line.utf16.count < 2) { continue }
-                let inside = start.map { i > $0 } ?? !r.items.isEmpty   // in the item area, after the header line
                 next = nil; counted = false
                 if inside, !held.isEmpty { add(line, held.removeFirst()); continue }
-                if let o = last, o.inside, o.line == i - 1, continues.hits(line), !continues.hits(o.name) {
-                    o.name += " " + line; o.line = i
+                let near = last.flatMap { $0.line == i - 1 ? $0 : nil }
+                if let o = near, o.inside, goesOn(line, o) {
+                    o.name += " " + line; o.line = i; joins += 1
                     continue
                 }
-                let o = Open(line, at: r.items.count, line: i, inside: inside)
+                let o = Open(line, at: r.items.count, line: i, inside: inside, above: near)
+                if let near, !inside, goesOn(line, near) { o.front = near.name }
                 last = o
                 if inside { orphan = o; r.orphans += 1; open.append(o) }
                 continue
@@ -149,13 +171,13 @@ public enum ReceiptParser {
                 if next != nil || twice == value { next = nil; twice = nil; continue }
                 if let o = last {
                     let again = counted ? value : nil
-                    found(o); add(o.name, value); twice = again
+                    found(o); add(o.name, value, above: o.above); twice = again
                 } else if !r.items.isEmpty { held.append(value) }
                 continue
             }
             if header.hits(name) { continue }
             if detailPriced.hits(name) {
-                if let o = last { found(o); add(o.name, value) } else if !r.items.isEmpty { held.append(value) }
+                if let o = last { found(o); add(o.name, value, above: o.above) } else if !r.items.isEmpty { held.append(value) }
                 continue
             }
             if mix.hits(line) {
@@ -168,21 +190,22 @@ public enum ReceiptParser {
             if !r.items.isEmpty, payment.hits(line), r.sum == value { paid = paid ?? (value, r.items.count, r.orphans); continue }
             if isSkip(line) || name.isEmpty { last = nil; continue }
             if timeName.hits(name) || isoDate.hits(line) { continue }
-            if let o = last, o.line == i - 1, !letter.hits(name) || (o.inside && continues.hits(name) && !continues.hits(o.name)) {
-                found(o); name = o.name + " " + name
-            }
+            var above = last.flatMap { $0.line == i - 1 ? $0 : nil }
+            if let o = above, !letter.hits(name) || (o.inside && goesOn(name, o)) {
+                found(o); name = o.name + " " + name; above = o.above; joins += 1
+            } else if let o = above, r.items.isEmpty, goesOn(name, o) { first = o.name }
             if !letter.hits(name) { continue }
             if value == 0 { last = nil; continue }
             // A tilted photo: every price landed one line too high, from a line without a price down to a promo label
             // that normally has none. Move those prices back down.
             if promo.hits(name), let o = orphan, r.items.count - o.at <= 12 {
                 let run = Array(r.items[o.at...])
-                r.items.removeSubrange(o.at...); others.removeSubrange(o.at...)
+                r.items.removeSubrange(o.at...); others.removeSubrange(o.at...); aboves.removeSubrange(o.at...)
                 found(o)
                 for (n, p) in zip([o.name] + run.map(\.name), run.map(\.price) + [value]) { add(n, p) }
                 continue
             }
-            add(name, value, m)
+            add(name, value, m, above: above)
         }
         if r.total == nil, let paid {   // no total, only the payment
             r.total = paid.price; r.orphans = paid.orphans
@@ -201,6 +224,14 @@ public enum ReceiptParser {
             if !r.items.isEmpty, tips.count == 1, tips[0] > 0, [0, tips[0]].contains(total - r.sum) {
                 if r.sum == total { r.total = total + tips[0] }
                 r.items.append(ReceiptLine(name: "Tips", price: tips[0]))
+            }
+        }
+        // The first name can start above the first price. Believed when other names on this receipt go over two lines.
+        if let first, joins > 0, !r.items.isEmpty { r.items[0].name = first + " " + r.items[0].name }
+        // All prices are there, so a long line without one is the first half of the name below it.
+        if r.ok {
+            for (n, o) in aboves.enumerated() where n < r.items.count {
+                if let o { r.items[n].name = o.name + " " + r.items[n].name; r.orphans -= 1 }
             }
         }
         (r.date, r.time) = when(text)

@@ -785,5 +785,71 @@
    "ok": true,
    "orphans": 0
   }
+ },
+ {
+  "name": "names over two and three lines",
+  "hint": "NOK",
+  "text": "MATHALLEN\nKvitteringsnr: 1118\n\nOH! NOODLE Dried rice\nvermicelli gluten free 400g 43,99\ncOCO Crispy roll\n100g 34,99\nTILBUD LIME Soy milk\noriginal 300 ml\n8 * 9,99 79,92\nWOK WOK Inst. Noodles Oriental\nStyle [Mi Goi] 55g\n2 * 7,99 15,98\nSUNNY Hot ramen original\n5x140g 99,99\nSum Varer 274,87",
+  "want": {
+   "items": [
+    {
+     "name": "OH! NOODLE Dried rice vermicelli gluten free 400g",
+     "price": 43.99
+    },
+    {
+     "name": "cOCO Crispy roll 100g",
+     "price": 34.99
+    },
+    {
+     "name": "TILBUD LIME Soy milk original 300 ml",
+     "price": 79.92
+    },
+    {
+     "name": "WOK WOK Inst. Noodles Oriental Style [Mi Goi] 55g",
+     "price": 15.98
+    },
+    {
+     "name": "SUNNY Hot ramen original 5x140g",
+     "price": 99.99
+    }
+   ],
+   "total": 274.87,
+   "sum": 274.87,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "MATHALLEN",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "bar codes between the names",
+  "hint": "NOK",
+  "text": "MATHALLEN\nEPLER 15% 18,42\nArt/GTIN 2300000000006\nTOMAT 250GR 15% 19,90\nArt/GTIN 7040000000009\nREKER 15% 35,90\nTotalt 74,22",
+  "want": {
+   "items": [
+    {
+     "name": "EPLER 15%",
+     "price": 18.42
+    },
+    {
+     "name": "TOMAT 250GR 15%",
+     "price": 19.9
+    },
+    {
+     "name": "REKER 15%",
+     "price": 35.9
+    }
+   ],
+   "total": 74.22,
+   "sum": 74.22,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "MATHALLEN",
+   "ok": true,
+   "orphans": 0
+  }
  }
 ]

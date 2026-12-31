@@ -138,5 +138,15 @@
   "name": "prices on the detail lines",
   "hint": "NOK",
   "text": "FJORD MAT\nSalgskvittering 1204 28.12.2026 16:30  57.80\nMELK 21.90\nRED SODA 0.355L\nAntall: 3 stk 29.90 kr/stk  89.70\nCASHEW 190G\nRabatt: NOK 19.47 (30% av 64.90)  45.43\nTotalt (5 Artikler) 157.03"
+ },
+ {
+  "name": "names over two and three lines",
+  "hint": "NOK",
+  "text": "MATHALLEN\nKvitteringsnr: 1118\n\nOH! NOODLE Dried rice\nvermicelli gluten free 400g 43,99\ncOCO Crispy roll\n100g 34,99\nTILBUD LIME Soy milk\noriginal 300 ml\n8 * 9,99 79,92\nWOK WOK Inst. Noodles Oriental\nStyle [Mi Goi] 55g\n2 * 7,99 15,98\nSUNNY Hot ramen original\n5x140g 99,99\nSum Varer 274,87"
+ },
+ {
+  "name": "bar codes between the names",
+  "hint": "NOK",
+  "text": "MATHALLEN\nEPLER 15% 18,42\nArt/GTIN 2300000000006\nTOMAT 250GR 15% 19,90\nArt/GTIN 7040000000009\nREKER 15% 35,90\nTotalt 74,22"
  }
 ]
