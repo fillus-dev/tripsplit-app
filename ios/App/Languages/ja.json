@@ -287,5 +287,7 @@
  "You get a link to send. Everything is encrypted, and only those with the link can read it.": "送るためのリンクが作られます。すべて暗号化され、リンクを知っている人だけが読めます。",
  "Your own server": "自分専用のサーバー",
  "Free while you test the app from TestFlight": "TestFlightでのテスト中は無料です",
- "See the subscription": "サブスクリプションを見る"
+ "See the subscription": "サブスクリプションを見る",
+ "For good, with nothing to renew": "ずっと使えます。更新は不要です",
+ "I have a code": "コードを持っています"
 }

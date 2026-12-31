@@ -8,6 +8,8 @@
 - **Whoever has the app from TestFlight reads without a limit** (`Membership.tester`, from `AppTransaction`). The App Store version keeps five free readings a month. The subscription can still be opened in Settings.
 - The subscription page has Apple's button to redeem a code, for free access given by Fill us (Fillus chose offer codes). In build 1.0 (41); not seen on a phone yet.
 - A date and time without a space between them ("28.12.202615:38") are read (app and web page). Live on split.fillus.no, and in build 1.0 (41).
+- **Unlimited for good, with a code** (`no.fillus.fillsplit.unlimited.lifetime`, asked for by Fillus for the developer, family and friends). It is not for sale in the app. Settings has a button "I have a code". Not tried yet: codes work only when the app is in the App Store.
+- TestFlight is also recognised by the name of the receipt, in case the phone cannot ask Apple.
 - `PRIVACY.md` says who is behind the app: organisation number, and where the business address is.
 - Tried and taken out again: a simulator walk that buys the subscription from a pretend App Store (`SKTestSession`). The page said "Subscription Unavailable", because a test outside the app's own process does not give it products. The purchase is still untested; it needs the Paid Apps Agreement and a TestFlight build.
 - Thai totals are found when the reader loses the tone marks ("รวมทังสิน").

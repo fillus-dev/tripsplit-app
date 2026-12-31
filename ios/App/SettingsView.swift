@@ -39,6 +39,7 @@ struct SettingsView: View {
     enum Sheet: String, Identifiable { case paywall, login, delete, forget, notifications; var id: String { rawValue } }
     @Environment(AppModel.self) private var model
     @State private var manage = false
+    @State private var redeem = false
     @State private var sheet: Sheet?
     var body: some View {
         SheetPage(title: t("Settings", "ตั้งค่า", "Innstillinger")) {
@@ -93,6 +94,7 @@ struct SettingsView: View {
             }
         }
         .manageSubscriptionsSheet(isPresented: $manage)
+        .offerCodeRedemption(isPresented: $redeem) { _ in Task { await model.membership.refresh() } }
     }
 
     private var readings: some View {
@@ -101,7 +103,8 @@ struct SettingsView: View {
             Text(t("Reading receipts", "อ่านใบเสร็จ", "Lese kvitteringer")).font(.subheadline).foregroundStyle(Theme.ink2)
             if m.unlimited {
                 Text(t("Unlimited", "ไม่จำกัด", "Ubegrenset")).font(.display(30)).foregroundStyle(Theme.brand)
-                Button(t("Manage subscription", "จัดการสมาชิก", "Administrer abonnement")) { manage = true }.buttonStyle(.ghost)
+                if m.forever { Text(t("For good, with nothing to renew", "ใช้ได้ตลอด ไม่ต้องต่ออายุ", "For alltid, ingenting å fornye")).font(.subheadline).foregroundStyle(Theme.ink2) }
+                if m.subscribed { Button(t("Manage subscription", "จัดการสมาชิก", "Administrer abonnement")) { manage = true }.buttonStyle(.ghost) }
             } else if m.tester {
                 Text(t("Unlimited", "ไม่จำกัด", "Ubegrenset")).font(.display(30)).foregroundStyle(Theme.brand)
                 Text(t("Free while you test the app from TestFlight", "ฟรีระหว่างที่คุณทดสอบแอปจาก TestFlight", "Gratis mens du tester appen fra TestFlight")).font(.subheadline).foregroundStyle(Theme.ink2)
@@ -112,6 +115,7 @@ struct SettingsView: View {
                 Text(t("New ones every month", "ได้ใหม่ทุกเดือน", "Nye hver måned")).font(.subheadline).foregroundStyle(Theme.ink2)
                 Button(t("Get unlimited", "สมัครแบบไม่จำกัด", "Få ubegrenset")) { sheet = .paywall }.buttonStyle(.main).padding(.top, 4)
             }
+            if !m.forever { Button(t("I have a code", "มีโค้ด", "Jeg har en kode")) { redeem = true }.buttonStyle(.ghost) }
             if !ReceiptReader.hasModel {
                 Text(t("Works on every iPhone. With Apple Intelligence turned on, difficult receipts are read better.", "ใช้ได้กับ iPhone ทุกเครื่อง ถ้าเปิด Apple Intelligence จะอ่านใบเสร็จยาก ๆ ได้ดีขึ้น", "Virker på alle iPhone-er. Med Apple Intelligence slått på leses vanskelige kvitteringer bedre.")).font(.footnote).foregroundStyle(Theme.ink3)
             }

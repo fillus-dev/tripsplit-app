@@ -287,5 +287,7 @@
  "You get a link to send. Everything is encrypted, and only those with the link can read it.": "你会得到一个可发送的链接。所有内容都已加密，只有持有链接的人可以读取。",
  "Your own server": "你自己的服务器",
  "Free while you test the app from TestFlight": "通过 TestFlight 测试期间免费",
- "See the subscription": "查看订阅"
+ "See the subscription": "查看订阅",
+ "For good, with nothing to renew": "永久有效，无需续订",
+ "I have a code": "我有兑换码"
 }

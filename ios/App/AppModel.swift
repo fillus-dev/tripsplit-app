@@ -7,7 +7,11 @@ import UIKit
 /// The monthly subscription, and the free readings for everyone else.
 @MainActor @Observable final class Membership {
     static let monthly = "no.fillus.fillsplit.unlimited.monthly"
-    private(set) var unlimited = false
+    /// Unlimited for good. Not for sale in the app: it is given away with codes.
+    static let lifetime = "no.fillus.fillsplit.unlimited.lifetime"
+    private(set) var subscribed = false
+    private(set) var forever = false
+    var unlimited: Bool { subscribed || forever }
     /// The app came from TestFlight: whoever tries it out may read as much as they like.
     private(set) var tester = false
     private(set) var allowance: ScanAllowance
@@ -24,11 +28,16 @@ import UIKit
         }
     }
     func refresh() async {
-        var active = false
-        for await owned in Transaction.currentEntitlements {
-            if case .verified(let bought) = owned, bought.productID == Self.monthly, bought.revocationDate == nil { active = true }
+        // The name of the receipt says it too, also when the phone cannot ask Apple.
+        #if !targetEnvironment(simulator)
+        if Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" { tester = true }
+        #endif
+        var owned: Set<String> = []
+        for await one in Transaction.currentEntitlements {
+            if case .verified(let bought) = one, bought.revocationDate == nil { owned.insert(bought.productID) }
         }
-        unlimited = active
+        subscribed = owned.contains(Self.monthly)
+        forever = owned.contains(Self.lifetime)
         if !tester, case .verified(let app)? = try? await AppTransaction.shared, app.environment == .sandbox { tester = true }
     }
     var mayScan: Bool { unlimited || tester || allowance.left() > 0 }
