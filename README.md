@@ -25,7 +25,7 @@ To build it on a Mac: `brew install xcodegen`, then `cd ios && xcodegen && open 
 
 ## Run the relay
 
-`node relay/dev.mjs` starts it on your computer with Node 22.13 or later, at http://localhost:4400. To put it on Cloudflare, make a D1 database, load `relay/schema.sql`, and change the names in `relay/wrangler.jsonc`. Notifications on iPhones need a key from Apple, in the secrets `APNS_KEY` and `APNS_KEY_ID`. The address of the relay is in `ios/App/AppModel.swift` and `ios/FillSplit.entitlements`.
+`node relay/dev.mjs` starts it on your computer with Node 22.13 or later, at http://localhost:4400. To put it on Cloudflare, make a D1 database, load `relay/schema.sql`, and change the names in `relay/wrangler.jsonc`. Notifications on iPhones need a key from Apple, in the secrets `APNS_KEY` and `APNS_KEY_ID`. The web page reads receipts with files from the release `reader-1` of this repository. `relay/reader.mjs` made them, and `READER` in `relay/wrangler.jsonc` says where they are. The address of the relay is in `ios/App/AppModel.swift` and `ios/FillSplit.entitlements`.
 
 ## Run the server
 

@@ -1,11 +1,12 @@
 // Writes the expected answers for the Swift tests, so that the phone and the server always count and read alike.
-//   node fixtures/make.js        after a change in server/split.js or in the reader in server/ai.js
+//   node fixtures/make.js        after a change in server/split.js or in the reader in server/receipt.js
 const fs = require('fs'), path = require('path');
-const { parseReceipt, groupPhotos } = require('../server/ai');
+const { parseReceipt, groupPhotos } = require('../server/receipt');
 const split = require('../server/split');
 const read = f => JSON.parse(fs.readFileSync(path.join(__dirname, f), 'utf8'));
 const write = (f, v) => fs.writeFileSync(path.join(__dirname, f), JSON.stringify(v, null, 1) + '\n');
 
+fs.copyFileSync(path.join(__dirname, '../server/receipt.js'), path.join(__dirname, '../relay/public/receipt.js'));   // the web page reads receipts too
 write('receipts.json', read('texts.json').map(r => {
   const { ok, orphans, ...rest } = parseReceipt(r.text, r.hint);
   return { ...r, want: { ...rest, ok, orphans } };

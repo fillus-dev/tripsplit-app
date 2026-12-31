@@ -1,8 +1,8 @@
 /* The look of the app: calm grey, white cards, one blue, green for money you get and red for money you owe. */
 @font-face { font-family: Anuphan; font-weight: 700; src: url(/fonts/anuphan-latin-700-normal.woff2) format('woff2'); unicode-range: U+0000-0DFF, U+0E80-FFFF; font-display: swap; }
 @font-face { font-family: Anuphan; font-weight: 700; src: url(/fonts/anuphan-thai-700-normal.woff2) format('woff2'); unicode-range: U+0E00-0E7F; font-display: swap; }
-:root { color-scheme: light dark; --bg: #F3F5F7; --card: #FFF; --ink: #15181D; --ink2: #555D68; --ink3: #68717C; --line: #E2E6EB; --line2: #EDF0F3; --brand: #1F5EFF; --brand-ink: #FFF; --brand-soft: #E4ECFF; --get: #138A4E; --get-soft: #DDF3E6; --owe: #D2382B; --owe-soft: #FBE3E0; --shadow: 0 4px 18px rgba(20, 30, 50, .07); }
-@media (prefers-color-scheme: dark) { :root { --bg: #0E1116; --card: #181C23; --ink: #EEF1F5; --ink2: #AEB5C0; --ink3: #8B93A0; --line: #2A303A; --line2: #222730; --brand: #6B95FF; --brand-ink: #0E1116; --brand-soft: #1C2742; --get: #4CC985; --get-soft: #15301F; --owe: #FF7A6E; --owe-soft: #3A1C19; --shadow: none; } }
+:root { color-scheme: light dark; --bg: #F3F5F7; --card: #FFF; --ink: #15181D; --ink2: #555D68; --ink3: #68717C; --line: #E2E6EB; --line2: #EDF0F3; --brand: #1F5EFF; --brand-ink: #FFF; --brand-soft: #E4ECFF; --get: #138A4E; --get-soft: #DDF3E6; --owe: #D2382B; --owe-soft: #FBE3E0; --warn: #8A5E00; --warn-soft: #FFF2CC; --shadow: 0 4px 18px rgba(20, 30, 50, .07); }
+@media (prefers-color-scheme: dark) { :root { --bg: #0E1116; --card: #181C23; --ink: #EEF1F5; --ink2: #AEB5C0; --ink3: #8B93A0; --line: #2A303A; --line2: #222730; --brand: #6B95FF; --brand-ink: #0E1116; --brand-soft: #1C2742; --get: #4CC985; --get-soft: #15301F; --owe: #FF7A6E; --owe-soft: #3A1C19; --warn: #F2C14E; --warn-soft: #3A2F12; --shadow: none; } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
 body.busy { cursor: progress; }
@@ -65,6 +65,10 @@ input[type=text], input[type=datetime-local], select { width: 100%; min-width: 0
 input.price { width: 112px; text-align: right; flex: none; }
 .item { padding-bottom: 12px; border-bottom: 1.5px dashed var(--line); }
 .item .line { gap: 6px; }
+.strip { width: 100%; max-height: 120px; margin-bottom: 8px; border-radius: 10px; background-repeat: no-repeat; }
+.look small, .warn { color: var(--warn); } .look input { border-color: var(--warn); }
+.warn { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--warn-soft); }
+.fine { display: flex; align-items: center; gap: 6px; color: var(--get); font-weight: 600; }
 .chips, .faces { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 5px 14px 5px 6px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--card); font-weight: 500; }
 .chip.word { padding-left: 14px; }

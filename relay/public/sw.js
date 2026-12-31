@@ -1,11 +1,12 @@
 // Opens the notifications, which the relay cannot read, and shows the page without a connection.
 importScripts('/core.js');
-const SHELL = 'shell-1', FILES = ['/', '/style.css', '/core.js', '/app.js', '/icon.svg', '/fonts/anuphan-latin-700-normal.woff2', '/fonts/anuphan-thai-700-normal.woff2'];
+const SHELL = 'shell-2', KEEP = [SHELL, 'reader-1'], FILES = ['/', '/style.css', '/core.js', '/receipt.js', '/scan.js', '/app.js', '/icon.svg', '/fonts/anuphan-latin-700-normal.woff2', '/fonts/anuphan-thai-700-normal.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES))); self.skipWaiting(); });
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/reader/')) return e.respondWith(caches.match(e.request, { ignoreVary: true }).then(kept => kept || fetch(e.request)));   // checked and kept by scan.js
   // The newest one, and the kept one without a connection.
   e.respondWith(fetch(e.request).then(r => {
     if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(SHELL).then(c => c.put(e.request, copy))); }

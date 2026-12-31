@@ -1,5 +1,10 @@
 FillSplit and TripSplit
 Copyright 2026 Fill us
 
+The web page downloads these from a release of this repository (relay/reader.mjs):
+- PaddleOCR.js and the PP-OCR models, copyright PaddlePaddle Authors (https://github.com/PaddlePaddle/PaddleOCR), under the Apache License 2.0.
+  PaddleOCR.js contains OpenCV (Apache License 2.0), js-yaml (MIT) and clipper-lib (Boost Software License 1.0).
+- ONNX Runtime, copyright Microsoft Corporation (https://github.com/microsoft/onnxruntime), under the MIT License.
+
 The iPhone app contains the font Anuphan, copyright 2019 The Anuphan Project Authors
 (https://github.com/cadsondemak/Anuphan), under the SIL Open Font License 1.1. See ios/App/Fonts/Anuphan-OFL.txt.

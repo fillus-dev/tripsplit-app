@@ -19,13 +19,13 @@ export function memoryD1(file = ':memory:') {
   });
   return { prepare, batch: async all => { db.exec('BEGIN'); try { for (const s of all) await s.run(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } } };
 }
-export const env = (extra = {}) => ({ DB: memoryD1(), BUNDLE_ID: 'no.fillus.fillsplit', APPLE_TEAM_ID: 'TEAM', CONTACT: 'mailto:post@example.com', ...extra });
+export const env = (extra = {}) => ({ DB: memoryD1(), BUNDLE_ID: 'no.fillus.fillsplit', APPLE_TEAM_ID: 'TEAM', CONTACT: 'mailto:post@example.com', READER: process.env.READER || 'https://github.com/fillus-dev/tripsplit-app/releases/download/reader-1/', ...extra });
 export function serve(port, e = env()) {
-  const headers = Object.fromEntries(readFileSync(join(here, 'public/_headers'), 'utf8').split('\n').slice(1, 6).map(l => l.trim().split(/: (.*)/).slice(0, 2)));
+  const headers = Object.fromEntries(readFileSync(join(here, 'public/_headers'), 'utf8').split('\n').slice(1, 8).map(l => l.trim().split(/: (.*)/).slice(0, 2)));
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`), chunks = [];
     for await (const c of req) chunks.push(c);
-    if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/.well-known/')) {
+    if (!url.pathname.startsWith('/api/') && !url.pathname.startsWith('/.well-known/') && !url.pathname.startsWith('/reader/')) {
       try {
         const path = normalize(url.pathname === '/' ? '/index.html' : url.pathname), data = await readFile(join(here, 'public', path));
         res.writeHead(200, { ...headers, 'Content-Type': types[extname(path)] || 'application/octet-stream' }).end(data);

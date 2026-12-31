@@ -55,6 +55,7 @@ function words(e) {
     case 'too_large': return t('That is too large to share');
     case 'too_many_photos': return t('This group cannot hold more photos');
     case 'too_many': return t('Too many tries. Wait a minute.');
+    case 'reader_changed': return t('The reader could not be loaded. Try again later.');
     case 'member_has_bills': return t('This person is part of a bill or a payment');
     default: return t('That did not work (%@)', e.code || e.message);
   }
@@ -300,16 +301,19 @@ function edit(room, old) {
   d.splitMode ||= 'items';
   if (own) { if (d.splitMode === 'items') { d.splitMode = 'equal'; d.split = d.items[0].shares.length ? d.items[0].shares : ids; } d.items = []; }
   let people = d.splitMode === 'equal' ? (Array.isArray(d.split) && d.split.length ? [...d.split] : [...ids]) : [...ids];
-  let numbers = ['shares', 'percent', 'exact'].includes(d.splitMode) ? { ...d.split } : {}, several = Object.keys(d.payers).length > 1, photo = null;
+  let numbers = ['shares', 'percent', 'exact'].includes(d.splitMode) ? { ...d.split } : {}, several = Object.keys(d.payers).length > 1, photo = null, seen = null;   // seen: the photo that was read, and the total printed on it
   const title = h('input', { type: 'text', value: d.title, maxLength: 80, placeholder: t('Taxi, dinner …') }), total = h('input.huge', { type: 'text', inputMode: 'decimal', value: d.total ? plain(d.total) : '', placeholder: '0', oninput: () => draw() });
   const when = h('input', { type: 'datetime-local', value: d.billAt.slice(0, 16) }), note = h('input', { type: 'text', value: d.note || '', maxLength: 500 }), kind = h('select', CATEGORIES.map(([k, w]) => h('option', { value: k, selected: k === (d.category || 'other') }, t(w))));
   const who = h('div.chips'), how = h('div.chips'), split = h('div.stack'), result = h('div.result', { 'aria-live': 'polite' }), save = h('button.main', { onclick: () => run(done) }, t('Save bill'));
   const chip = (m, on, onclick) => h(`button.chip${on ? '.on' : ''}`, { 'aria-pressed': String(on), onclick }, avatar(m, true), m.id === room.me ? t('Me') : shown(m));
   const flip = (list, id) => { const i = list.indexOf(id); if (i < 0) list.push(id); else list.splice(i, 1); };
   const itemSum = () => d.items.reduce((n, i) => n + i.price, 0);
+  /** The printed total, as long as the items do not add up to it and nobody has decided which one is right. */
+  const mismatch = () => (seen?.printed && d.splitMode === 'items' && d.items.length && itemSum() !== seen.printed ? seen.printed : null);
 
   /** The bill as it would be saved, or the reason why not. */
   function made() {
+    if (mismatch()) return { why: t('Correct the items, or choose which amount is right, first.') };
     const sum = total.value.trim() ? Core.amount(total.value) : d.splitMode === 'items' ? itemSum() : null;
     if (!sum || sum <= 0) return { why: t('Enter an amount first') };
     const b = { ...d, title: title.value.trim() || t(CATEGORIES.find(k => k[0] === kind.value)[1]), category: kind.value, billAt: when.value || d.billAt, note: note.value.trim() || undefined, total: sum };
@@ -337,16 +341,65 @@ function edit(room, old) {
     how.replaceChildren(...MODES.map(([k, w]) => h(`button.chip.word${d.splitMode === k ? '.on' : ''}`, { 'aria-pressed': String(d.splitMode === k), onclick: () => { if (d.splitMode !== k) numbers = {}; d.splitMode = k; parts(); draw(); } }, t(w))));
     result.replaceChildren(...(m.why ? [h('span', m.why)] : Object.entries(Core.sharesOf(m.bill, ids)).filter(([, v]) => v).map(([u, v]) => h('span', `${+u === room.me ? t('Me') : shown(g.members.find(x => x.id === +u))} `, h('b', money(v, c))))));
     save.disabled = !!m.why;
+    const printed = mismatch(), choose = v => { seen.printed = null; total.value = plain(v); draw(); };
+    state.replaceChildren(...(printed ? [h('div.warn', h('b', t('The receipt says %@, but the items add up to %@. Which one is right?', money(printed, c), money(itemSum(), c))), h('div.pair', h('button.main', { onclick: () => choose(printed) }, money(printed, c)), h('button.soft', { onclick: () => choose(itemSum()) }, money(itemSum(), c))))]
+      : seen?.printed && d.splitMode === 'items' && d.items.length ? [h('p.fine', icon('check'), t('Adds up'))] : []));
   }
   /** Only drawn when the way to split changes, so that a field is not replaced while somebody types in it. */
   function parts() {
     if (d.splitMode === 'equal') split.replaceChildren(h('div.chips', g.members.map(m => chip(m, people.includes(m.id), () => { flip(people, m.id); parts(); draw(); }))));
-    else if (d.splitMode === 'items') split.replaceChildren(...d.items.map((it, i) => h('div.item', h('div.line', h('input.grow', { type: 'text', value: it.name, maxLength: 80, 'aria-label': t('Item'), oninput: e => { it.name = e.target.value; } }),
+    else if (d.splitMode === 'items') split.replaceChildren(...d.items.map((it, i) => h(`div.item${it.unsure ? '.look' : ''}`, seen && it.spot && strip(it.spot), it.unsure && h('small', t('Check this one')), h('div.line', h('input.grow', { type: 'text', value: it.name, maxLength: 80, 'aria-label': t('Item'), oninput: e => { it.name = e.target.value; } }),
       h('input.price', { type: 'text', inputMode: 'text', value: it.price ? plain(it.price) : '', placeholder: '0', 'aria-label': t('Price'), oninput: e => { it.price = Core.amount(e.target.value) || 0; delete it.fixed; draw(); } }), round('trash', t('Delete'), () => { d.items.splice(i, 1); parts(); draw(); })),
       h('div.faces', g.members.map(m => { const on = it.shares.includes(m.id); return h(`button.face${on ? '.on' : ''}`, { 'aria-label': shown(m), 'aria-pressed': String(on), onclick: () => { flip(it.shares, m.id); delete it.fixed; parts(); draw(); } }, avatar(m, true)); })))),
       h('button.link', { onclick: () => { d.items.push({ id: 0, name: '', price: 0, shares: [...ids] }); parts(); draw(); } }, icon('plus'), t('Add item')));
     else split.replaceChildren(h('div.card', g.members.map(m => h('label.row', avatar(m, true), h('span.grow', h('b', m.id === room.me ? t('Me') : shown(m))), h('input.price', { type: 'text', inputMode: 'decimal', placeholder: '0', value: numbers[m.id] ? (d.splitMode === 'exact' ? plain(numbers[m.id]) : numbers[m.id]) : '',
       oninput: e => { const v = Core.amount(e.target.value); numbers[m.id] = v == null ? 0 : d.splitMode === 'exact' ? v : v / 100; draw(); } })))));
+  }
+  /** The line as it is on the photo, above what was read there. */
+  function strip(s) {
+    const pad = s.height * 0.25, y = Math.max(0, s.y - pad), high = Math.min(1 - y, s.height + 2 * pad), x = Math.max(0, s.x - 0.02), wide = Math.min(1 - x, s.width + 0.04), e = h('div.strip', { role: 'img', 'aria-label': t('Photo of the receipt') });
+    const place = (at, size) => `${size < 1 ? at / (1 - size) * 100 : 0}%`;
+    Object.assign(e.style, { backgroundImage: `url(${seen.url})`, aspectRatio: `${wide * seen.width} / ${high * seen.height}`, backgroundSize: `${100 / wide}% ${100 / high}%`, backgroundPosition: `${place(x, wide)} ${place(y, high)}` });
+    return e;
+  }
+  const allowance = async () => Scan.left(await store.get('scans'));
+  async function scan(file) {
+    const label = reading.querySelector('span'), before = label.textContent;
+    reading.disabled = true; label.textContent = t('Reading the receipt…');
+    try {
+      photo = shrink(file); await photo;
+      camera.lastChild.textContent = t('Photo added');
+      const r = await Scan.read(file, c);
+      if (!r) return say(t('No amounts could be read. The photo is kept with the bill, and this did not use a reading.'));
+      if (!r.check) await store.set('scans', Scan.use(await store.get('scans')));
+      if (r.store) title.value = r.store;
+      if (r.category) kind.value = r.category;
+      if (r.date) when.value = `${r.date}T${r.time || '12:00'}`;
+      if (r.currency && r.currency !== c) return say(t('This receipt is in %@. Type the amount in %@.', r.currency, c));
+      if (seen) URL.revokeObjectURL(seen.url);
+      const image = await createImageBitmap(file);
+      seen = { url: URL.createObjectURL(file), width: image.width, height: image.height, printed: r.items.length ? r.total : null };
+      image.close();
+      if (r.total) total.value = plain(r.total);
+      if (r.items.length) { d.items = r.items.map(i => ({ id: 0, shares: [...ids], ...i })); d.splitMode = 'items'; }
+      parts(); draw();
+    } catch (e) {
+      if (!e.code) console.error(e);
+      say(e.code ? words(e) : t('This receipt could not be read here. The photo can still be added.'));
+    } finally { reading.disabled = false; label.textContent = before; free(); }
+  }
+  async function free() { const n = await allowance(); note1.textContent = n ? t('Free readings left this month: %@. A reading that does not add up is not counted.', n) : t('The free readings of this month are used up. You can still type the bill.'); reading.hidden = !n; }
+  /** The first time, the reader has to be fetched. */
+  async function start() {
+    if (!(await Scan.missing(c)).length) return find.click();
+    sheet(t('Read receipts on this device'), (close, dialog) => {
+      const go = h('button.main', { onclick: async () => {
+        go.disabled = true;
+        try { await Scan.download(c, x => { go.textContent = `${Math.floor(x * 100)} %`; }); close(); say(t('Ready. Choose the photo.')); }
+        catch (e) { go.disabled = false; go.textContent = t('Try again'); say(words(e)); }
+      } }, t('Download'));
+      return [h('p.muted', t('The reader is downloaded once, about %@ MB, and then kept in this browser. After that the photo is read here and is not sent anywhere for reading.', Scan.size(c))), go];
+    });
   }
   async function done() {
     const { bill: b } = made(), k = await Core.keys(room.secret);
@@ -356,7 +409,7 @@ function edit(room, old) {
       await change(room, G => {
         b.id ||= G.next++;
         const items = b.items.length ? b.items : [{ name: b.title, price: b.total, shares: [] }];
-        const full = { ...b, createdBy: b.createdBy || room.me, items: items.map(i => ({ ...i, id: G.next++, name: i.name.trim() || t('Item') })) };
+        const full = { ...b, createdBy: b.createdBy || room.me, items: items.map(({ spot, unsure, ...i }) => ({ ...i, id: G.next++, name: i.name.trim() || t('Item') })) };
         const at = G.bills.findIndex(x => x.id === b.id);
         if (at < 0) G.bills.push(full); else G.bills[at] = full;
       });
@@ -365,18 +418,20 @@ function edit(room, old) {
     await tell(room, old ? 'edit' : 'bill', b.title, Core.sharesOf(b, ids));
   }
   let sheetClose;
+  const state = h('div', { 'aria-live': 'polite' }), note1 = h('p.tiny'), find = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) scan(f); } });
+  const reading = h('button.soft', { onclick: start }, icon('camera'), h('span', t('Read a receipt'))), scanner = !old && Scan.canRead() && [reading, find, note1];
+  const camera = h('button.soft', { onclick: () => pick.click() }, icon('camera'), h('span', t('Add a photo of the receipt')));
+  const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    photo = shrink(f);   // saving waits for it
+    try { await photo; camera.lastChild.textContent = t('Photo added'); } catch { photo = null; say(t('This picture could not be opened')); }
+  } });
   sheet(old ? t('Edit bill') : t('Add bill'), close => {
     sheetClose = close;
-    const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => {
-      const f = e.target.files[0];
-      if (!f) return;
-      photo = shrink(f);   // saving waits for it
-      try { await photo; camera.lastChild.textContent = t('Photo added'); } catch { photo = null; say(t('This picture could not be opened')); }
-    } });
-    const camera = h('button.soft', { onclick: () => pick.click() }, icon('camera'), h('span', t('Add a photo of the receipt')));
-    return [field(t('Amount in %@', c), total), field(t('What was it?'), title), h('div.pair', field(t('Kind'), kind), field(t('When'), when)), heading(t('Who paid?')), who, heading(t('How do you split it?')), how, split, field(t('Note'), note), camera, pick, h('div.end', result, save)];
-  });
-  parts(); draw();
+    return [scanner, field(t('Amount in %@', c), total), field(t('What was it?'), title), h('div.pair', field(t('Kind'), kind), field(t('When'), when)), heading(t('Who paid?')), who, heading(t('How do you split it?')), how, state, split, field(t('Note'), note), camera, pick, h('div.end', result, save)];
+  }, () => { Scan.stop(); if (seen) URL.revokeObjectURL(seen.url); });
+  parts(); draw(); if (scanner) free();
 }
 
 function more(room) {

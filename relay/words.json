@@ -47,6 +47,30 @@
   "ja": "全員分を削除",
   "zh": "为所有人删除"
  },
+ "Download": {
+  "no": "Last ned",
+  "th": "ดาวน์โหลด",
+  "sv": "Ladda ner",
+  "da": "Download",
+  "de": "Herunterladen",
+  "fr": "Télécharger",
+  "es": "Descargar",
+  "pt": "Baixar",
+  "ja": "ダウンロード",
+  "zh": "下载"
+ },
+ "Free readings left this month: %@. A reading that does not add up is not counted.": {
+  "no": "Gratis lesinger igjen denne måneden: %@. En lesing som ikke stemmer, telles ikke.",
+  "th": "อ่านฟรีเดือนนี้เหลือ %@ ครั้ง ถ้าอ่านแล้วยอดไม่ตรง ไม่นับ",
+  "sv": "Gratis läsningar kvar den här månaden: %@. En läsning som inte stämmer räknas inte.",
+  "da": "Gratis læsninger tilbage denne måned: %@. En læsning, der ikke stemmer, tæller ikke.",
+  "de": "Kostenlose Scans in diesem Monat: noch %@. Ein Scan, der nicht aufgeht, zählt nicht.",
+  "fr": "Lectures gratuites restantes ce mois-ci : %@. Une lecture dont le total est faux ne compte pas.",
+  "es": "Lecturas gratis que quedan este mes: %@. Una lectura que no cuadra no cuenta.",
+  "pt": "Leituras grátis restantes neste mês: %@. Uma leitura que não fecha não conta.",
+  "ja": "今月の無料読み取りは残り %@ 回。合計が合わない読み取りは数えません。",
+  "zh": "本月还可免费识别 %@ 次。金额对不上的不计次数。"
+ },
  "It is deleted for everyone, with all bills and photos.": {
   "no": "Den slettes for alle, med alle regninger og bilder.",
   "th": "กลุ่มจะถูกลบสำหรับทุกคน รวมบิลและรูปทั้งหมด",
@@ -191,6 +215,42 @@
   "ja": "写真を追加しました",
   "zh": "照片已添加"
  },
+ "Read a receipt": {
+  "no": "Les en kvittering",
+  "th": "สแกนบิล",
+  "sv": "Läs av ett kvitto",
+  "da": "Læs en bon",
+  "de": "Beleg lesen",
+  "fr": "Lire un reçu",
+  "es": "Leer un recibo",
+  "pt": "Ler um recibo",
+  "ja": "レシートを読み取る",
+  "zh": "识别小票"
+ },
+ "Read receipts on this device": {
+  "no": "Les kvitteringer på denne enheten",
+  "th": "อ่านบิลในเครื่องนี้",
+  "sv": "Läs av kvitton på den här enheten",
+  "da": "Læs boner på denne enhed",
+  "de": "Belege auf diesem Gerät lesen",
+  "fr": "Lire les reçus sur cet appareil",
+  "es": "Leer recibos en este dispositivo",
+  "pt": "Ler recibos neste aparelho",
+  "ja": "この端末でレシートを読み取る",
+  "zh": "在此设备上识别小票"
+ },
+ "Ready. Choose the photo.": {
+  "no": "Klar. Velg bildet.",
+  "th": "พร้อมแล้ว เลือกรูปได้เลย",
+  "sv": "Klart. Välj bilden.",
+  "da": "Klar. Vælg billedet.",
+  "de": "Fertig. Wähle das Foto.",
+  "fr": "C’est prêt. Choisis la photo.",
+  "es": "Listo. Elige la foto.",
+  "pt": "Pronto. Escolha a foto.",
+  "ja": "準備できました。写真を選んでください。",
+  "zh": "准备好了，请选择照片。"
+ },
  "Something new in the group": {
   "no": "Noe nytt i gruppen",
   "th": "มีอะไรใหม่ในกลุ่ม",
@@ -202,6 +262,42 @@
   "pt": "Novidade no grupo",
   "ja": "グループに新しい内容があります",
   "zh": "群组里有新内容"
+ },
+ "The free readings of this month are used up. You can still type the bill.": {
+  "no": "Månedens gratis lesinger er brukt opp. Du kan fortsatt skrive inn regningen.",
+  "th": "อ่านฟรีเดือนนี้ครบแล้ว ยังพิมพ์บิลเองได้",
+  "sv": "Månadens gratis läsningar är slut. Du kan fortfarande skriva in notan.",
+  "da": "Månedens gratis læsninger er brugt. Du kan stadig skrive regningen ind.",
+  "de": "Die kostenlosen Lesungen dieses Monats sind aufgebraucht. Du kannst die Rechnung weiterhin eintippen.",
+  "fr": "Les lectures gratuites de ce mois sont épuisées. Tu peux toujours saisir la note.",
+  "es": "Se han acabado las lecturas gratis de este mes. Aún puedes escribir la cuenta.",
+  "pt": "As leituras grátis deste mês acabaram. Você ainda pode digitar a conta.",
+  "ja": "今月の無料読み取りは終わりました。手入力はできます。",
+  "zh": "本月的免费识别次数已用完，仍可手动输入账单。"
+ },
+ "The reader could not be loaded. Try again later.": {
+  "no": "Leseren kunne ikke lastes. Prøv igjen senere.",
+  "th": "โหลดตัวอ่านบิลไม่ได้ ลองใหม่ภายหลัง",
+  "sv": "Läsaren kunde inte laddas. Försök igen senare.",
+  "da": "Læseren kunne ikke hentes. Prøv igen senere.",
+  "de": "Der Leser konnte nicht geladen werden. Versuche es später noch einmal.",
+  "fr": "Le lecteur n’a pas pu être chargé. Réessaie plus tard.",
+  "es": "No se pudo cargar el lector. Inténtalo más tarde.",
+  "pt": "Não foi possível carregar o leitor. Tente mais tarde.",
+  "ja": "読み取り機能を読み込めませんでした。後でもう一度お試しください。",
+  "zh": "无法加载识别程序，请稍后再试。"
+ },
+ "The reader is downloaded once, about %@ MB, and then kept in this browser. After that the photo is read here and is not sent anywhere for reading.": {
+  "no": "Leseren lastes ned én gang, omtrent %@ MB, og blir i denne nettleseren. Etterpå leses bildet her og sendes ikke noe sted for å leses.",
+  "th": "ดาวน์โหลดตัวอ่านครั้งเดียว ประมาณ %@ MB แล้วเก็บไว้ในเบราว์เซอร์นี้ หลังจากนั้นรูปจะถูกอ่านในเครื่องนี้ ไม่ส่งไปอ่านที่อื่น",
+  "sv": "Läsaren laddas ner en gång, cirka %@ MB, och sparas i den här webbläsaren. Sedan läses bilden här och skickas inte någonstans för att läsas.",
+  "da": "Læseren hentes én gang, cirka %@ MB, og gemmes i denne browser. Derefter læses billedet her og sendes ikke nogen steder hen for at blive læst.",
+  "de": "Der Leser wird einmal heruntergeladen, etwa %@ MB, und bleibt in diesem Browser. Danach wird das Foto hier gelesen und dafür nirgendwohin gesendet.",
+  "fr": "Le lecteur est téléchargé une seule fois, environ %@ Mo, puis gardé dans ce navigateur. Ensuite, la photo est lue ici et n’est envoyée nulle part pour être lue.",
+  "es": "El lector se descarga una vez, unos %@ MB, y se guarda en este navegador. Después, la foto se lee aquí y no se envía a ningún sitio para leerla.",
+  "pt": "O leitor é baixado uma vez, cerca de %@ MB, e fica neste navegador. Depois, a foto é lida aqui e não é enviada a lugar nenhum para leitura.",
+  "ja": "読み取り機能は一度だけダウンロードされ（約%@ MB）、このブラウザに保存されます。その後、写真はこの端末で読み取られ、読み取りのためにどこにも送信されません。",
+  "zh": "识别程序只需下载一次（约 %@ MB），之后保存在此浏览器中。照片在本机识别，不会为识别而发送到别处。"
  },
  "This browser cannot show notifications.": {
   "no": "Denne nettleseren kan ikke vise varsler.",
@@ -226,6 +322,30 @@
   "pt": "Não foi possível abrir a imagem",
   "ja": "この画像を開けませんでした",
   "zh": "无法打开此图片"
+ },
+ "This receipt could not be read here. The photo can still be added.": {
+  "no": "Kvitteringen kunne ikke leses her. Bildet kan fortsatt legges til.",
+  "th": "อ่านบิลนี้ในเครื่องนี้ไม่ได้ แต่ยังเพิ่มรูปได้",
+  "sv": "Kvittot kunde inte läsas här. Bilden kan ändå läggas till.",
+  "da": "Bonen kunne ikke læses her. Billedet kan stadig tilføjes.",
+  "de": "Der Beleg konnte hier nicht gelesen werden. Das Foto kann trotzdem hinzugefügt werden.",
+  "fr": "Ce reçu n’a pas pu être lu ici. La photo peut quand même être ajoutée.",
+  "es": "No se pudo leer este recibo aquí. Aún puedes añadir la foto.",
+  "pt": "Não foi possível ler este recibo aqui. A foto ainda pode ser adicionada.",
+  "ja": "このレシートはここでは読み取れませんでした。写真は追加できます。",
+  "zh": "无法在此识别这张小票，仍可添加照片。"
+ },
+ "This receipt is in %@. Type the amount in %@.": {
+  "no": "Kvitteringen er i %@. Skriv beløpet i %@.",
+  "th": "บิลนี้เป็นสกุล %@ พิมพ์ยอดเป็น %@",
+  "sv": "Kvittot är i %@. Skriv beloppet i %@.",
+  "da": "Bonen er i %@. Skriv beløbet i %@.",
+  "de": "Der Beleg ist in %@. Gib den Betrag in %@ ein.",
+  "fr": "Ce reçu est en %@. Saisis le montant en %@.",
+  "es": "Este recibo está en %@. Escribe el importe en %@.",
+  "pt": "Este recibo está em %@. Digite o valor em %@.",
+  "ja": "このレシートは%@です。金額を%@で入力してください。",
+  "zh": "这张小票是 %@，请输入 %@ 金额。"
  },
  "Try again": {
   "no": "Prøv igjen",

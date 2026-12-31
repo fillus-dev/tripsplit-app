@@ -188,5 +188,10 @@
   "name": "a digit that the count proves wrong",
   "hint": "NOK",
   "text": "MATBUTIKK\nRIS 1KG  20,00\nNudler\n3 * 19,99  58,97\nTotalt  79,97"
+ },
+ {
+  "name": "th-tone-marks",
+  "hint": "THB",
+  "text": "ร้านครัวบ้านสวน\n28/12/2026 18:30\nข้าวผัดกุ้ง  120.00\nต้มยำทะเล  180.00\nรวมทังสิน  300.00\nเงินสด  500.00\nเงินทอน  200.00"
  }
 ]

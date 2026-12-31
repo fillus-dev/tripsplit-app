@@ -4,6 +4,7 @@ The FillSplit app is made by Fill us. Contact: post@fillus.no
 
 - **Groups on your phone** stay on your phone. Fill us never receives them.
 - **Receipts** are read on your phone by Apple's text recognition, and on some phones by Apple's on-device language model. The photos are not sent anywhere for reading.
+- **Receipts on the web page** are read in your browser. The first time, the page downloads the reader (PaddleOCR) from split.fillus.no. The photo is not sent anywhere for reading. If you save the bill, the photo is stored encrypted with the group. The number of free readings used this month is kept in the browser.
 - **Corrections**: when you correct a name on a receipt, the app remembers it on your phone for the next receipt from the same shop. You can clear this in Settings.
 - **Groups shared with friends** are encrypted on your phone before they are sent, also the photos and the text of notifications. The key is only in the invitation link, and in the iCloud Keychain of those who have joined. Fill us cannot read the groups. Everyone with the link can read and change the group, so send it only to people you trust. See below for what we do store.
 - **Groups on a server of your own** are only used if you connect one. Then your name, phone number, bills and photos are stored on that server, and whoever runs it is responsible for them.

@@ -3,7 +3,7 @@ import glob, json, os, re, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
 read = lambda *p: open(os.path.join(here, *p), encoding="utf-8").read()
-page = "".join(read("public", f) for f in ("core.js", "app.js", "sw.js"))
+page = "".join(read("public", f) for f in ("core.js", "scan.js", "app.js", "sw.js"))
 own = json.loads(read("words.json"))
 app = "".join(open(f, encoding="utf-8").read() for f in sorted(glob.glob(os.path.join(here, "../ios/App/*.swift")) + glob.glob(os.path.join(here, "../ios/Shared/*.swift"))))
 

@@ -6,7 +6,7 @@ public struct ReceiptLine: Codable, Hashable, Sendable {
     public init(name: String, price: Int) { self.name = name; self.price = price }
 }
 
-/// Turns the text of a receipt into lines and a total, with rules only. The same reader as in server/ai.js:
+/// Turns the text of a receipt into lines and a total, with rules only. The same reader as in server/receipt.js:
 /// change both, then run "node fixtures/make.js".
 public enum ReceiptParser {
     public struct Result: Sendable, Equatable {
@@ -27,8 +27,8 @@ public enum ReceiptParser {
     private static let wholePrice = Rx(#"(?:^|\s)[¥￥₩]?\s?(-?\d{1,3}(?:[,.]\d{3})+|-?\d{2,7})\s*(?:円|원|yen|krw|jpy)?\s*$"#)
     private static func word(_ list: String) -> Rx { Rx(#"(?<![\p{L}\p{N}])(?:"# + list + #")(?![\p{L}\p{N}])"#) }
     private static let totalWord = word(#"totalt?|totale|total|sum|summa|summe|totalbeløp|totalsum|estimert\s*kostnad|betale|att\s*betala|betalt|amount\s*due|to\s*pay|totaal|gesamt|gesamtbetrag|zu\s*zahlen|net\s*à\s*payer|importe"#)
-    private static let totalAsian = Rx("合計|お会計|합계|รวมทั้งสิ้น|ยอดรวม|ยอดสุทธิ|รวมเงิน")
-    private static let notTotal = Rx(#"rabatt|discount|ส่วนลด|小計|s?u?b[\s-]?total|mellomsum|delsum|^\s*(mva|moms|vat|netto|net)(?![\p{L}\p{N}])"#)
+    private static let totalAsian = Rx("合計|お会計|합계|รวมทั้?งสิ้?น|ยอดรวม|ยอดสุทธิ|รวมเงิน")
+    private static let notTotal = Rx(#"rabatt|discount|ส่?วนลด|小計|s?u?b[\s-]?total|mellomsum|delsum|^\s*(mva|moms|vat|netto|net)(?![\p{L}\p{N}])"#)
     private static let skipWord = word(#"s?u?b[\s-]?total|delsum|mellomsum|mva|moms|vat|mwst|tva|iva|tax\s*incl|netto|brutto|summering|spart|sparte|sparat|du\s*sparer|kortköp|kortkjøp|bankkort|kontant|tillbaka|växel|veksel|change|cash|card|visa|mastercard|amex|belopp|bel[øo]p|rabatter\s*detta|avrunding|öresavrundning|tips?\s*suggest"#)
     private static let skipAsian = Rx("小計|ภาษี|เงินสด|เงินทอน")
     private static let quantityOnly = Rx(#"^\s*\d+(?:[.,]\d+)?\s*(?:(?:st|stk|pcs|x|kg)?\s*[x×*]\s*(?:kr\s*)?|(?:st|stk|pcs)\s*[aáà@]\s*)\d"#)

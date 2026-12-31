@@ -6,7 +6,10 @@ import worker from '../worker.js';
 import { encrypt, goodAddress, newVapid, send } from '../push.js';
 import { env as makeEnv } from '../dev.mjs';
 import '../public/core.js';
+import receipt from '../public/receipt.js';
+import '../public/scan.js';
 
+globalThis.Receipt = receipt;
 const { Core } = globalThis, E = makeEnv();
 let waiting = [];
 const ctx = { waitUntil: p => waiting.push(p) };
@@ -143,4 +146,44 @@ test('makes the same keys as the app', { skip: !existsSync(shared) }, async () =
   const f = JSON.parse(readFileSync(shared)), k = await Core.keys(f.secret);
   assert.deepEqual([k.room, k.pass], [f.room, f.pass]);
   assert.equal(await Core.seal(k, f.label, new TextEncoder().encode(f.text), Core.from64(f.iv)), f.sealed);
+});
+
+/** Pieces of text on a photo of 1000 × 1000 that is turned a little: [text, x of its left side, y] */
+const paper = (all, turn = 0.05) => all.map(([text, x, y, trust = 0.95]) => {
+  const at = (x, y) => [x * Math.cos(turn) - y * Math.sin(turn) + 60, x * Math.sin(turn) + y * Math.cos(turn)], w = text.length * 16;
+  return Scan.piece([at(x, y), at(x + w, y), at(x + w, y + 30), at(x, y + 30)], text, trust, 1000, 1000);
+});
+const shop = [['FJORD MAT', 100, 50], ['MELK LETT 1L', 100, 100], ['21,90', 700, 100], ['BRØD GROVT', 100, 150], ['38', 700, 150], [',50', 734, 150], ['OST HVIT 500G', 100, 200], ['89,80', 700, 200]];
+test('a crooked photo becomes the lines of the receipt, each with its place', () => {
+  const r = Scan.receipt(paper([...shop, ['TOTALT', 100, 300], ['150,20', 700, 300]]), 'NOK');
+  assert.deepEqual(r.items.map(i => [i.name, i.price, i.unsure]), [['MELK LETT 1L', 2190, false], ['BRØD GROVT', 3850, false], ['OST HVIT 500G', 8980, false]]);
+  assert.deepEqual([r.total, r.check, r.store, r.category], [15020, false, 'FJORD MAT', null]);
+  const [a, b, c] = r.items.map(i => i.spot);
+  assert.ok(a.y < b.y && b.y < c.y && a.width > 0.6 && a.height < 0.1);
+  assert.equal(Scan.receipt(paper([['HELLO', 100, 100]]), 'NOK'), null);
+});
+test('one digit that looks like another is corrected and marked, when the total is printed twice', () => {
+  const r = Scan.receipt(paper([...shop.slice(0, -1), ['39,80', 700, 200], ['TOTALT', 100, 300], ['150,20', 700, 300]]), 'NOK');
+  assert.deepEqual([r.check, r.total, r.items[2].price], [true, 15020, 3980]);
+  const fixed = Scan.receipt(paper([...shop.slice(0, 7), ['59,80', 700, 200], ['TOTALT', 100, 300], ['100,20', 700, 300], ['BANKKORT', 100, 350], ['100,20', 700, 350]]), 'NOK');
+  assert.deepEqual([fixed.items[2].price, fixed.items[2].unsure, fixed.total], [3980, true, 10020]);
+});
+test('five free readings a month', () => {
+  const dec = new Date(2026, 11, 31).getTime(), jan = new Date(2027, 0, 1).getTime();
+  let used;
+  for (let i = 0; i < 5; i++) { assert.equal(Scan.left(used, dec), 5 - i); used = Scan.use(used, dec); }
+  assert.equal(Scan.left(used, dec), 0);
+  assert.equal(Scan.left(used, jan), 5);
+});
+test('the files of the reader come from the release, and nothing else does', async () => {
+  const before = globalThis.fetch, asked = [];
+  globalThis.fetch = async u => { asked.push(u); return new Response('x', { status: u.includes('gone') ? 404 : 200 }); };
+  try {
+    const r = await relay('/reader/1/worker.js', {}, { ...E, READER: 'https://files.test/' });
+    assert.equal(r.headers.get('Content-Type'), 'text/javascript');
+    assert.equal(r.headers.get('Content-Encoding'), 'gzip');
+    assert.equal((await relay('/reader/1/gone.js', {}, { ...E, READER: 'https://files.test/' })).status, 502);
+    for (const bad of ['/reader/1/a/b', '/reader/1/..%2Fx', '/reader/1/.x', '/reader/1/']) assert.equal((await relay(bad)).status, 404);
+    assert.deepEqual(asked, ['https://files.test/worker.js.gz', 'https://files.test/gone.js.gz']);
+  } finally { globalThis.fetch = before; }
 });

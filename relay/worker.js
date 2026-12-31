@@ -116,12 +116,25 @@ async function api(request, url, env, ctx) {
   return fail(405, 'not_allowed');
 }
 
+/** The files that read receipts, which are too large for the repository. The page checks them before it uses them. They get a policy of their own, because the reader compiles code. */
+async function reader(name, env) {
+  const file = await fetch(`${env.READER}${name}.gz`, { cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 31536000, '400-599': 0 } } });
+  if (!file.ok) return fail(502, 'reader_missing');
+  return new Response(file.body, { encodeBody: 'manual', headers: {
+    'Content-Encoding': 'gzip', 'Content-Type': /js$/.test(name) ? 'text/javascript' : /wasm$/.test(name) ? 'application/wasm' : 'application/octet-stream',
+    'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Embedder-Policy': 'require-corp',
+    'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'self'; worker-src 'self'",
+  } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/.well-known/apple-app-site-association') {
       return answer(200, { applinks: { details: [{ appIDs: [`${env.APPLE_TEAM_ID}.${env.BUNDLE_ID}`], components: [{ '/': '/', '#': '/t/*' }] }] } });
     }
+    const [, file] = url.pathname.match(/^\/reader\/\d+\/([\w-][\w.-]*)$/) || [];
+    if (file && request.method === 'GET') return reader(file, env);
     if (!url.pathname.startsWith('/api/')) return fail(404, 'not_found');
     try { return await api(request, url, env, ctx); }
     catch (e) {
