@@ -71,6 +71,29 @@ final class CoreTests: XCTestCase {
         }
     }
 
+    /// Measured on a crumpled receipt in a hand: the lines climb 47 pixels to the right at the top, and none at the bottom.
+    func testPutsABentReceiptBackIntoLines() {
+        let left: [(String, Double, Double, Double, Double)] = [   // text, from x, y, to x, y
+            ("Kvittering 120481 28.12.2026 16:30", 330, 380, 787, 330), ("CUCUMBER", 277, 450, 385, 441), ("Antall: 2 stk 28.90 kr/stk", 300, 477, 605, 440),
+            ("PIZZA CHICKEN", 274, 500, 486, 478), ("PIZZA CHEESE", 274, 525, 430, 512), ("CASHEW 190G", 272, 551, 440, 537), ("Rabatt: NOK 19.47 (30% av 64.90)", 296, 577, 694, 540),
+            ("MINTS 50G", 274, 600, 471, 583), ("Antall: 2 stk 26.90 kr/stk", 296, 628, 600, 597), ("CHRISTMAS SODA", 271, 651, 460, 637), ("Antall: 2 stk 36.90 kr/stk", 292, 677, 601, 654),
+            ("PANT", 267, 704, 313, 700), ("Antall: 2 stk 3.00 kr/stk", 289, 729, 596, 709), ("COD 1/2", 266, 753, 484, 743), ("PRAWNS", 264, 778, 380, 773)]
+        let right: [(String, Double, Double)] = [("57.80", 822, 400), ("100 50", 816, 443), ("89.90", 821, 468), ("45.43", 822, 494), ("53.80", 823, 550), ("73.80", 825, 608),
+                                                 ("6.00", 834, 667), ("138.90", 821, 726), ("111.86", 822, 757)]
+        let level: [(String, String, Double)] = [("TOWELS", "86.50", 850), ("ONIONS 700G", "29.50", 878), ("PEANUTS 275G", "35.90", 905), ("BREAD 650G", "48.90", 933), ("TOTALT (12 ARTIKLER)", "878.79", 975)]
+        var pieces = left.map { t, x0, y0, x1, y1 in
+            ReceiptLayout.Piece(text: t, x: (x0 + x1) / 2, y: (y0 + y1) / 2, width: hypot(x1 - x0, y1 - y0), height: 24, angle: atan2(y1 - y0, x1 - x0))
+        }
+        pieces += right.map { .init(text: $0, x: $1, y: $2, width: 70, height: 22, angle: -0.03) }
+        for (name, price, y) in level {
+            pieces.append(.init(text: name, x: 370, y: y, width: 215, height: 24)); pieces.append(.init(text: price, x: 835, y: y - 3, width: 70, height: 22))
+        }
+        let text = ReceiptLayout.lines(pieces.shuffled()), r = ReceiptParser.parse(text, hint: "NOK")
+        XCTAssertEqual(r.items.map { "\($0.name) \($0.price)" }, ["CUCUMBER 5780", "PIZZA CHICKEN 10050", "PIZZA CHEESE 8990", "CASHEW 190G 4543", "MINTS 50G 5380", "CHRISTMAS SODA 7380", "PANT 600",
+                       "COD 1/2 13890", "PRAWNS 11186", "TOWELS 8650", "ONIONS 700G 2950", "PEANUTS 275G 3590", "BREAD 650G 4890"], text)
+        XCTAssertEqual(r.total, r.sum); XCTAssertEqual(r.orphans, 0)
+    }
+
     func testAModelIsOnlyBelievedWhenItsAmountsArePrinted() async {
         let text = "KAFE\nKaffe 45,00\nBolle\n38,00\nVoucher 10,00\nTotalt 73,00"
         let good = ScannedReceipt.Guess(items: [.init(name: "Kaffe", price: 4500), .init(name: "Bolle", price: 3800), .init(name: "Voucher", price: -1000)], total: 7300)

@@ -34,6 +34,10 @@ public enum ReceiptParser {
     private static let quantityOnly = Rx(#"^\s*\d+(?:[.,]\d+)?\s*(?:(?:st|stk|pcs|x|kg)?\s*[x×*]\s*(?:kr\s*)?|(?:st|stk|pcs)\s*[aáà@]\s*)\d"#)
     /// About another line: how many, or a price in brackets.
     private static let detail = Rx(#"^\s*(antall|rabatt)\s*:|/\s?(stk?|kg|pcs)\s*$|\(\s*-?\s*\d+[.,]\d{2}\s*\)\s*$|^\s*\(\s*\d+(?:[.,]\d+)?\s*[x×*].*\)\s*$"#)
+    /// The same, and the price of the line landed on it.
+    private static let detailPriced = Rx(#"^(antall|rabatt)\s*:.*\d[.,]\d{2}"#)
+    /// "Salgskvittering 1204 28.12.2026 16:30"
+    private static let header = Rx(#"(kvittering|kvitto|receipt).*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}"#)
     /// The price of a group of lines whose own prices are in brackets.
     private static let mix = Rx(#"^sum\s+mix(?![\p{L}\p{N}])"#)
     private static let payment = word(#"bank|bank\s?axept|kort|kort\s?betaling|betalingsterminal|vipps|swish|bankkort|card|visa|mastercard|amex|cash|kontant"#)
@@ -147,6 +151,11 @@ public enum ReceiptParser {
                     let again = counted ? value : nil
                     found(o); add(o.name, value); twice = again
                 } else if !r.items.isEmpty { held.append(value) }
+                continue
+            }
+            if header.hits(name) { continue }
+            if detailPriced.hits(name) {
+                if let o = last { found(o); add(o.name, value) } else if !r.items.isEmpty { held.append(value) }
                 continue
             }
             if mix.hits(line) {

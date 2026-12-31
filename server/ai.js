@@ -93,6 +93,8 @@ const SKIP_ASIAN = /小計|ภาษี|เงินสด|เงินทอน
 const isSkip = l => SKIP.test(l) || SKIP_ASIAN.test(l);
 const QTY_ONLY = /^\s*\d+(?:[.,]\d+)?\s*(?:(?:st|stk|pcs|x|kg)?\s*[x×*]\s*(?:kr\s*)?|(?:st|stk|pcs)\s*[aáà@]\s*)\d/i;
 const DETAIL = /^\s*(antall|rabatt)\s*:|\/\s?(stk?|kg|pcs)\s*$|\(\s*-?\s*\d+[.,]\d{2}\s*\)\s*$|^\s*\(\s*\d+(?:[.,]\d+)?\s*[x×*].*\)\s*$/i;   // about another line
+const DETAIL_PRICED = /^(antall|rabatt)\s*:.*\d[.,]\d{2}/i;   // and the price of the line landed on it
+const HEADER = /(kvittering|kvitto|receipt).*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/i;   // "Salgskvittering 1204 28.12.2026 16:30"
 const MIX = /^sum\s+mix(?![\p{L}\p{N}])/iu;   // the price of a group of lines whose own prices are in brackets
 const PAY = word('bank|bank\\s?axept|kort|kort\\s?betaling|betalingsterminal|vipps|swish|bankkort|card|visa|mastercard|amex|cash|kontant');
 const TIP = /^\s*(tips?|driks)\s*:?\s*$/i;
@@ -203,6 +205,11 @@ function parseReceipt(text, currencyHint) {
       if (next === 'skip' || twice === price) { next = twice = null; continue; }
       if (last) { const again = counted ? price : null; found(last); add(last.name, price); twice = again; }
       else if (items.length) held.push(price);
+      continue;
+    }
+    if (HEADER.test(name)) continue;
+    if (DETAIL_PRICED.test(name)) {
+      if (last) { found(last); add(last.name, price); } else if (items.length) held.push(price);
       continue;
     }
     if (MIX.test(line)) {

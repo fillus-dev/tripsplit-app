@@ -133,5 +133,10 @@
   "name": "long-names",
   "hint": "NOK",
   "text": "MATHALLEN\nEPLER 20,00\nCOCO Crispy roll\n100g 34,99\nLIME Soy milk\noriginal 300 ml\n8 * 10,00 80,00\nREKER store [glz\n25%] 16/20 135,01\nSum varer 270,00"
+ },
+ {
+  "name": "prices on the detail lines",
+  "hint": "NOK",
+  "text": "FJORD MAT\nSalgskvittering 1204 28.12.2026 16:30  57.80\nMELK 21.90\nRED SODA 0.355L\nAntall: 3 stk 29.90 kr/stk  89.70\nCASHEW 190G\nRabatt: NOK 19.47 (30% av 64.90)  45.43\nTotalt (5 Artikler) 157.03"
  }
 ]
