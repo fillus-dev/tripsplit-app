@@ -59,7 +59,8 @@ struct GroupView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { bar }
         .toolbar(.hidden, for: .navigationBar)
         .problem($problem)
-        .sheet(item: $sheet, onDismiss: { after?(); after = nil }) { open($0) }
+        // The link may come after the sheet has opened. Named here, it is drawn again then.
+        .sheet(item: $sheet, onDismiss: { after?(); after = nil }) { [link] in open($0, link: link) }
         .fullScreenCover(item: $editing) { e in
             if let d = detail, let book = model.book(ref.place) {
                 let ids = d.members.map(\.id)
@@ -118,12 +119,12 @@ struct GroupView: View {
     /// Closes the open sheet first; two at a time are not possible.
     private func then(_ next: @escaping () -> Void) { after = next; sheet = nil }
 
-    @ViewBuilder private func open(_ s: Sheet) -> some View {
+    @ViewBuilder private func open(_ s: Sheet, link: URL?) -> some View {
         if let d = detail, let book = model.book(ref.place) {
             switch s {
             case .bill(let b): BillSheet(book: book, detail: d, me: me, bill: b, edit: { then { editing = Editing(bill: b) } }, delete: { then { act { try await $0.deleteBill(b.id, trip: ref.id) } } })
             case .pick(let b): if let server = model.server { PickItems(server: server, trip: ref.id, bill: b, me: me, currency: d.trip.currency, saved: saved) }
-            case .more: more(d)
+            case .more: more(d, link: link)
             case .edit: GroupEditor(detail: d, place: ref.place) { _ in saved() }
             case .people: PeopleView(ref: ref, detail: d, me: me, saved: saved)
             case .share: ShareView(trip: ref.id) { after = { sheet = .more }; ref = $0; Task { await load() } }
@@ -153,7 +154,7 @@ struct GroupView: View {
         }
     }
 
-    private func more(_ d: TripDetail) -> some View {
+    private func more(_ d: TripDetail, link: URL?) -> some View {
         SheetPage(title: d.trip.name) {
             if ref.place == .phone, model.shared != nil {
                 Button { then { sheet = .share } } label: { Line(title: t("Share with friends", "แชร์กับเพื่อน", "Del med venner"), sub: t("Then you all see the same bills", "แล้วทุกคนเห็นบิลเดียวกัน", "Da ser alle de samme regningene")) { Tile(icon: "person.badge.plus", color: Theme.brand) } end: { Chevron() } }.buttonStyle(RowButtonStyle()).card()

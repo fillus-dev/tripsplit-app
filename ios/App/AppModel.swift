@@ -115,7 +115,7 @@ struct GroupRef: Hashable, Identifiable { let place: Place; let id: Int }
         guard let phone, let shared else { throw BookError("no_connection") }
         let id = try await shared.share(phone.stored(trip), me: LocalBook.owner) { try await phone.photo($0, trip: trip) }
         try await phone.deleteTrip(trip)
-        await joined()
+        Task { await joined() }   // may ask about notifications, and the group does not wait for the answer
         return GroupRef(place: .shared, id: id)
     }
     /// After the first shared group, the phone asks whether notifications are welcome.

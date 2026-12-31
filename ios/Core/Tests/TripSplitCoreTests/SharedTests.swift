@@ -45,7 +45,8 @@ final class SharedTests: XCTestCase {
         let local = try LocalBook(folder: folder)
         let own = try await local.save(TripDraft(name: "Cabin"), trip: nil)
         for n in ["Kim", "Bo"] { try await local.add(member: n, trip: own) }
-        var bill = BillDraft(paidBy: 1, members: [1, 2], currency: "NOK")
+        let people = try await local.detail(own).members.map(\.id)
+        var bill = BillDraft(paidBy: people[0], members: people, currency: "NOK")
         bill.title = "Taxi"; bill.total = 30000; bill.newPhotos = [Data([1, 2, 3])]
         try await local.save(bill, in: local.detail(own))
         let passes = Passes(), kim = try phone(relay, passes), bo = try phone(relay)
