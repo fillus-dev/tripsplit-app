@@ -140,6 +140,8 @@ struct GroupEditor: View {
     let done: (GroupRef) -> Void
     @State private var draft = TripDraft()
     @State private var names = ["", ""]
+    /// -1 is the name of the group, then the people.
+    @FocusState private var typing: Int?
     @State private var shared = false
     @State private var busy = false
     @State private var problem: String?
@@ -154,7 +156,7 @@ struct GroupEditor: View {
     var body: some View {
         SheetPage(title: detail == nil ? t("New group", "กลุ่มใหม่", "Ny gruppe") : t("Edit group", "แก้ไขกลุ่ม", "Rediger gruppe")) {
             HStack(spacing: 8) { ForEach(Kind.allCases, id: \.self, content: kind) }
-            Labeled(label: t("Name of the group", "ชื่อกลุ่ม", "Navn på gruppen")) { TextField(t("Lofoten 2027", "ทริปเชียงใหม่", "Lofoten 2027"), text: $draft.name).input() }
+            Labeled(label: t("Name of the group", "ชื่อกลุ่ม", "Navn på gruppen")) { TextField(t("Lofoten 2027", "ทริปเชียงใหม่", "Lofoten 2027"), text: $draft.name).submitLabel(.next).focused($typing, equals: -1).onSubmit { typing = detail == nil && !shared ? 0 : nil }.input() }
             if detail?.bills.isEmpty ?? true { Labeled(label: t("Currency", "สกุลเงิน", "Valuta")) { CurrencyField(currency: $draft.currency) } }
             if detail == nil {
                 if model.server != nil {
@@ -168,10 +170,11 @@ struct GroupEditor: View {
                         ForEach(names.indices, id: \.self) { i in
                             HStack(spacing: 10) {
                                 Avatar(member: Member(id: i + 1, name: clean(names[i]).isEmpty ? "?" : names[i]))
-                                TextField(i == 0 ? t("Your name", "ชื่อคุณ", "Navnet ditt") : t("Name", "ชื่อ", "Navn"), text: $names[i]).textContentType(i == 0 ? .givenName : nil).input()
+                                TextField(i == 0 ? t("Your name", "ชื่อคุณ", "Navnet ditt") : t("Name", "ชื่อ", "Navn"), text: $names[i]).textContentType(i == 0 ? .givenName : nil)
+                                    .submitLabel(i + 1 < names.count ? .next : .done).focused($typing, equals: i).onSubmit { typing = i + 1 < names.count ? i + 1 : nil }.input()
                             }
                         }
-                        Button { names.append("") } label: { Label(t("Add person", "เพิ่มคน", "Legg til person"), systemImage: "plus") }.buttonStyle(LinkButtonStyle())
+                        Button { names.append(""); typing = names.count - 1 } label: { Label(t("Add person", "เพิ่มคน", "Legg til person"), systemImage: "plus") }.buttonStyle(LinkButtonStyle())
                     }
                 }
             }

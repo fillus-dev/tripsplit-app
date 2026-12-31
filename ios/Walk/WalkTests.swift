@@ -16,7 +16,7 @@ final class WalkTests: XCTestCase {
         b.tap()
     }
     private func see(_ text: String, line: UInt = #line) {
-        let found = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 10), "cannot see \(text)", line: line)
     }
     private func write(_ text: String, in field: XCUIElement, line: UInt = #line) {
@@ -27,9 +27,9 @@ final class WalkTests: XCTestCase {
     func testMakeAGroupAndABill() {
         open("groups")
         tap("New group")
-        write("Cabin trip", in: app.textFields["Lofoten 2027"])
-        write("Nora", in: app.textFields["Your name"])
-        write("Emil", in: app.textFields["Name"])
+        write("Cabin trip\n", in: app.textFields["Lofoten 2027"])
+        app.typeText("Nora\n")  // the return key goes to the next person
+        app.typeText("Emil\n")
         tap("Make the group")
         see("No bills yet")
 
