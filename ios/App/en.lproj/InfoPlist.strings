@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "The camera scans your receipts. They are read on this device.";
+"NSLocalNetworkUsageDescription" = "Only used when you connect to a TripSplit server on your own network.";

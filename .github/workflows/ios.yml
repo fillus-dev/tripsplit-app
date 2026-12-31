@@ -20,6 +20,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: python3 ios/check-languages.py
       - run: swift test --package-path ios/Core
   pictures:
     runs-on: macos-26
@@ -33,6 +34,8 @@ jobs:
           - {name: steps, device: iPhone, look: light, language: en, screens: photo check split new settings paywall}
           - {name: dark, device: iPhone, look: dark, language: th, screens: empty groups bills settle bill photo check split settings}
           - {name: ipad, device: iPad, look: light, language: nb, screens: groups bills settle split bill}
+          - {name: europe, device: iPhone, look: light, language: sv da de fr, screens: groups bills settle photo split settings}
+          - {name: world, device: iPhone, look: light, language: es pt-BR ja zh-Hans, screens: groups bills settle photo split settings}
     defaults:
       run:
         working-directory: ios
@@ -57,14 +60,14 @@ jobs:
           xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$id" build/dd/Build/Products/Debug-iphonesimulator/FillSplit.app
           mkdir -p build/screens
-          for screen in $SCREENS; do
+          for language in $LANGUAGE; do for screen in $SCREENS; do
             xcrun simctl terminate "$id" no.fillus.fillsplit 2>/dev/null || true
             if [ $screen = empty ]; then unset SIMCTL_CHILD_DEMO; else export SIMCTL_CHILD_DEMO=$screen; fi
-            xcrun simctl launch "$id" no.fillus.fillsplit -AppleLanguages "($LANGUAGE)"
+            xcrun simctl launch "$id" no.fillus.fillsplit -AppleLanguages "($language)"
             sleep 6
             xcrun simctl spawn "$id" launchctl list | grep no.fillus.fillsplit  # fails if the app has crashed
-            xcrun simctl io "$id" screenshot "build/screens/$screen.png"
-          done
+            xcrun simctl io "$id" screenshot "build/screens/$language-$screen.png"
+          done; done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:

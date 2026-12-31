@@ -87,6 +87,18 @@ final class WalkTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Lofoten"].exists)
     }
 
+    func testChangeTheLanguage() {
+        open("groups")
+        tap("Settings")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Language'")).firstMatch.tap()
+        tap("Deutsch")
+        see("Meine Gruppen")
+        tap("Einstellungen")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sprache'")).firstMatch.tap()
+        tap("Wie auf dem iPhone")
+        see("My groups")
+    }
+
     func testShoppingAndPlan() {
         open("shopping")
         tap("Add something to buy")

@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "相机用于扫描小票，识别在本设备上完成。";
+"NSLocalNetworkUsageDescription" = "仅在连接你自己网络中的 TripSplit 服务器时使用。";

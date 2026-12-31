@@ -26,7 +26,7 @@ public enum ReceiptReader {
     /// The languages to look for, the likeliest first, as far as this device knows them.
     static func languages(hint: String?, known: [String]) -> [String] {
         let local = ["THB": "th", "JPY": "ja", "KRW": "ko", "CNY": "zh-Hans", "HKD": "zh-Hant", "NOK": "nb no", "SEK": "sv", "DKK": "da", "PLN": "pl",
-                     "CZK": "cs", "TRY": "tr", "IDR": "id", "MYR": "ms", "ISK": "is", "EUR": "de fr es it", "CHF": "de fr it"][hint ?? ""] ?? ""
+                     "CZK": "cs", "TRY": "tr", "IDR": "id", "MYR": "ms", "ISK": "is", "EUR": "de fr es it pt", "BRL": "pt", "CHF": "de fr it"][hint ?? ""] ?? ""
         let wanted = local.split(separator: " ").map(String.init) + ["en"]
         return wanted.compactMap { w in known.first { $0 == w || $0.hasPrefix(w + "-") } }
     }

@@ -3,9 +3,11 @@ import TripSplitCore
 
 @main struct TripSplitApp: App {
     @State private var model = AppModel()
+    @AppStorage(Words.setting) private var language = ""
     var body: some Scene {
         WindowGroup {
-            GroupsView().environment(model).tint(Theme.brand)
+            GroupsView().id(language)  // everything is drawn again in the new language
+                .environment(model).tint(Theme.brand)
         }
     }
 }

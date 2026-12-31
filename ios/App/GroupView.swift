@@ -212,8 +212,8 @@ struct GroupView: View {
     }
     private func pays(_ from: Int, _ to: Int, _ d: TripDetail) -> String {
         if from == me { return t("You pay \(d.name(to))", "คุณโอนให้ \(d.name(to))", "Du betaler \(d.name(to))") }
-        let you = to == me
-        return t("\(d.name(from)) pays \(you ? "you" : d.name(to))", "\(d.name(from)) โอนให้\(you ? "คุณ" : " " + d.name(to))", "\(d.name(from)) betaler \(you ? "deg" : d.name(to))")
+        if to == me { return t("\(d.name(from)) pays you", "\(d.name(from)) โอนให้คุณ", "\(d.name(from)) betaler deg") }
+        return t("\(d.name(from)) pays \(d.name(to))", "\(d.name(from)) โอนให้ \(d.name(to))", "\(d.name(from)) betaler \(d.name(to))")
     }
 
     // MARK: Shopping
@@ -289,7 +289,7 @@ func payers(_ b: Bill, _ d: TripDetail, _ me: Int) -> String {
 func longDay(_ day: String) -> String {
     guard let date = BillDraft.stamp.date(from: "\(day)T12:00") else { return day }
     let f = DateFormatter()
-    f.locale = Locale(identifier: Words.language == "no" ? "nb_NO" : Words.language == "th" ? "th_TH" : "en_GB")
+    f.locale = Words.locale
     f.setLocalizedDateFormatFromTemplate(Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year) ? "EEEEdMMMM" : "EEEdMMMyyyy")
     return f.string(from: date)
 }

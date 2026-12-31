@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "カメラでレシートをスキャンします。読み取りはこの端末で行います。";
+"NSLocalNetworkUsageDescription" = "自分のネットワーク内の TripSplit サーバーに接続するときだけ使います。";

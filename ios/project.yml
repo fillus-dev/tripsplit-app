@@ -29,7 +29,7 @@ targets:
         CFBundleDisplayName: FillSplit
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleLocalizations: [en, th, nb]
+        CFBundleLocalizations: [en, th, nb, sv, da, de, fr, es, pt-BR, ja, zh-Hans]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad:

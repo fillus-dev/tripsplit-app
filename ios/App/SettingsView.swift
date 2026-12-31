@@ -59,6 +59,13 @@ struct SettingsView: View {
             }.buttonStyle(RowButtonStyle()).card()
             Heading(text: t("About", "เกี่ยวกับแอป", "Om appen"))
             VStack(spacing: 0) {
+                Menu {
+                    Button(t("As on the phone", "ตามเครื่อง", "Som på telefonen")) { Words.chosen = nil }
+                    ForEach(Words.names, id: \.0) { l in Button(l.1) { Words.chosen = l.0 } }
+                } label: {
+                    Line(title: t("Language", "ภาษา", "Språk"), sub: Words.names.first { $0.0 == Words.language }?.1) { Tile(icon: "globe") } end: { Chevron() }
+                }
+                Theme.line2.frame(height: 1)
                 Link(destination: Links.source) { Line(title: t("Source code", "ซอร์สโค้ด", "Kildekode"), sub: t("FillSplit is open source", "FillSplit เป็น open source", "FillSplit er åpen kildekode")) { Tile(icon: "chevron.left.forwardslash.chevron.right") } end: { Chevron() } }
                 Theme.line2.frame(height: 1)
                 Link(destination: Links.privacy) { Line(title: t("Privacy", "ความเป็นส่วนตัว", "Personvern"), sub: t("Receipts are read on this phone", "ใบเสร็จอ่านในเครื่องนี้", "Kvitteringer leses på denne telefonen")) { Tile(icon: "lock.fill") } end: { Chevron() } }

@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "L’appareil photo numérise vos tickets. Ils sont lus sur cet appareil.";
+"NSLocalNetworkUsageDescription" = "Utilisé seulement si vous vous connectez à un serveur TripSplit sur votre propre réseau.";

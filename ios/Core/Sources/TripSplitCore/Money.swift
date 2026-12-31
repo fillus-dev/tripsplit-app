@@ -3,9 +3,9 @@ import Foundation
 /// Amounts are whole numbers of 1/100 of the currency, for every currency, as on the server.
 public enum Money {
     public static let currencies = ["NOK", "EUR", "USD", "SEK", "DKK", "GBP", "JPY", "THB", "KRW", "CNY", "SGD", "HKD", "CHF",
-                                    "PLN", "ISK", "CZK", "AUD", "IDR", "MYR", "PHP", "TRY"]
+                                    "PLN", "ISK", "CZK", "AUD", "IDR", "MYR", "PHP", "TRY", "BRL"]
     private static let symbols = ["NOK": "kr", "SEK": "kr", "DKK": "kr", "ISK": "kr", "EUR": "€", "USD": "$", "GBP": "£",
-                                  "JPY": "¥", "CNY": "¥", "THB": "฿", "KRW": "₩"]
+                                  "JPY": "¥", "CNY": "¥", "THB": "฿", "KRW": "₩", "BRL": "R$"]
     private static let behind: Set<String> = ["NOK", "SEK", "DKK", "ISK", "CHF", "PLN", "CZK"]
 
     public static func text(_ minor: Int, _ currency: String, locale: Locale = .current) -> String {

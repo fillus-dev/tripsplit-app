@@ -40,7 +40,7 @@ const go = h => { if (location.hash === h) route(); else location.hash = h; };
 
 const CUR = {
   NOK: 'kr', JPY: '¥', THB: '฿', EUR: '€', USD: '$', SEK: 'kr', DKK: 'kr', GBP: '£', KRW: '₩', CNY: '¥',
-  SGD: 'S$', CHF: 'CHF', PLN: 'zł', HKD: 'HK$', AUD: 'A$', ISK: 'kr', CZK: 'Kč', HUF: 'Ft', TRY: '₺', IDR: 'Rp', MYR: 'RM', PHP: '₱',
+  SGD: 'S$', CHF: 'CHF', PLN: 'zł', HKD: 'HK$', AUD: 'A$', ISK: 'kr', CZK: 'Kč', HUF: 'Ft', TRY: '₺', IDR: 'Rp', MYR: 'RM', PHP: '₱', BRL: 'R$',
 };
 const ZERO_DEC = new Set(['JPY', 'KRW', 'ISK', 'HUF', 'IDR']);
 const SUFFIX = new Set(['NOK', 'SEK', 'DKK', 'ISK', 'CHF', 'PLN', 'CZK', 'HUF']);
@@ -137,7 +137,7 @@ const catIcon = (c, cls = '') => { const k = catKey(c); return `<span class="cat
 const KIND_ICON = { trip: 'plane', home: 'house', group: 'users' };
 const KIND_EMOJI = { trip: '✈️', home: '🏠', group: '👥' };
 const EMOJIS = ['✈️', '🏔️', '🏝️', '🏙️', '🚗', '🎿', '⛺', '🏠', '👥', '🍕', '🍻', '🛒', '💑', '🎉', '⚽', '🎓'];
-const CURRENCIES = ['NOK', 'EUR', 'USD', 'SEK', 'DKK', 'GBP', 'JPY', 'THB', 'KRW', 'CNY', 'SGD', 'HKD', 'CHF', 'PLN', 'ISK', 'CZK', 'AUD', 'IDR', 'MYR', 'PHP', 'TRY'];
+const CURRENCIES = ['NOK', 'EUR', 'USD', 'SEK', 'DKK', 'GBP', 'JPY', 'THB', 'KRW', 'CNY', 'SGD', 'HKD', 'CHF', 'PLN', 'ISK', 'CZK', 'AUD', 'IDR', 'MYR', 'PHP', 'TRY', 'BRL'];
 const COLORS = ['#1F5EFF', '#E0703A', '#0F9D7A', '#C2417F', '#8B5CF6', '#D99A00', '#1F8FD6', '#D2382B', '#4F6BED', '#6B7684'];
 
 const langSwitch = () => `<div class="lang-switch" role="group" aria-label="${esc(t('profile.lang'))}">${Object.entries(LANGS).map(([k, l]) =>

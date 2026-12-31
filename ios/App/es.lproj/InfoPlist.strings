@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "La cámara escanea tus tickets. Se leen en este dispositivo.";
+"NSLocalNetworkUsageDescription" = "Solo se usa al conectarte a un servidor TripSplit en tu propia red.";
