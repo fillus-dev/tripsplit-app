@@ -36,7 +36,7 @@ struct PaywallView: View {
 }
 
 struct SettingsView: View {
-    enum Sheet: String, Identifiable { case paywall, login, delete; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case paywall, login, delete, forget; var id: String { rawValue } }
     @Environment(AppModel.self) private var model
     @State private var manage = false
     @State private var sheet: Sheet?
@@ -65,6 +65,10 @@ struct SettingsView: View {
                 } label: {
                     Line(title: t("Language", "ภาษา", "Språk"), sub: Words.names.first { $0.0 == Words.language }?.1) { Tile(icon: "globe") } end: { Chevron() }
                 }
+                if model.memory.count > 0 {
+                    Theme.line2.frame(height: 1)
+                    Button { sheet = .forget } label: { Line(title: t("Learned from your corrections", "จำจากที่คุณแก้", "Lært av rettelsene dine"), sub: t("Names: \(model.memory.count)", "\(model.memory.count) ชื่อ", "Navn: \(model.memory.count)")) { Tile(icon: "brain") } end: { Chevron() } }
+                }
                 Theme.line2.frame(height: 1)
                 Link(destination: Links.source) { Line(title: t("Source code", "ซอร์สโค้ด", "Kildekode"), sub: t("FillSplit is open source", "FillSplit เป็น open source", "FillSplit er åpen kildekode")) { Tile(icon: "chevron.left.forwardslash.chevron.right") } end: { Chevron() } }
                 Theme.line2.frame(height: 1)
@@ -77,6 +81,10 @@ struct SettingsView: View {
             case .paywall: PaywallView()
             case .login: LoginView()
             case .delete: DeleteAccountView()
+            case .forget:
+                ConfirmSheet(title: t("Forget the corrections?", "ล้างสิ่งที่จำไว้?", "Glemme rettelsene?"),
+                             text: t("When you correct a name, the app uses it the next time it reads the same shop's receipts. This stays on this phone. Your bills do not change.", "เวลาคุณแก้ชื่อ แอปจะใช้ชื่อนั้นตอนอ่านบิลร้านเดิมครั้งหน้า ข้อมูลอยู่ในเครื่องนี้ บิลของคุณไม่เปลี่ยน", "Når du retter et navn, bruker appen det neste gang den leser kvitteringer fra samme butikk. Dette blir på denne telefonen. Regningene dine endres ikke."),
+                             button: t("Forget", "ล้าง", "Glem")) { model.forget() }
             }
         }
         .manageSubscriptionsSheet(isPresented: $manage)

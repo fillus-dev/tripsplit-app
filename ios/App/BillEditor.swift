@@ -134,6 +134,7 @@ struct BillEditor: View {
             let all = found.map { r -> BillDraft in
                 var d = BillDraft(r, photos: photos, base: base, members: ids)
                 d.mode = d.items.isEmpty ? .equal : .items
+                model.memory.correct(&d)
                 return d
             }
             draft = all[0]; next = Array(all.dropFirst())
@@ -426,6 +427,7 @@ struct BillEditor: View {
             defer { busy = false }
             do {
                 try await book.save(draft, in: detail)
+                model.learn(from: draft)
                 saved()
                 if next.isEmpty { dismiss() } else { draft = next.removeFirst(); step = .check; fixing = false; details = false }
             } catch { problem = words(error, currency: draft.currency) }

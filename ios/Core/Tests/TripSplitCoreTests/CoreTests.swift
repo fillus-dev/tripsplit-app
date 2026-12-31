@@ -40,6 +40,39 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(r.items.map(\.price), [9980, 12900, 4990, 5290, 4990]); XCTAssertEqual(r.unsure, [3])
         XCTAssertTrue(r.check)   // a person should still look, and it costs no reading
     }
+    func testLearnsFromCorrections() async throws {
+        let base = BillDraft(paidBy: 1, members: [1], currency: "NOK")
+        func read(_ shop: String, _ names: [String]) -> BillDraft {
+            BillDraft(ScannedReceipt(photos: [1], items: names.map { ReceiptLine(name: $0, price: 1000) }, total: nil, store: shop, check: true), photos: [], base: base, members: [1])
+        }
+        var memory = ReadingMemory()
+        var first = read("FJ0RD MAT", ["GRILLSAUS M8Q 400G", "MELK 1L"])
+        memory.learn(from: first)
+        XCTAssertEqual(memory.count, 0)   // nothing was corrected
+        first.items[0].name = "Grillsaus BBQ 400g"; first.title = "Fjord Mat"
+        memory.learn(from: first)
+        XCTAssertEqual(memory.count, 2)
+
+        var next = read("FJ0RD MAT", ["GRILLSAUS M8O 400G", "GRILLSAUS M8Q 500G", "MELK 1L"])   // read a little differently this time
+        memory.correct(&next)
+        XCTAssertEqual(next.items.map(\.name), ["Grillsaus BBQ 400g", "GRILLSAUS M8Q 500G", "MELK 1L"]); XCTAssertEqual(next.title, "Fjord Mat")
+        var other = read("ANOTHER SHOP", ["GRILLSAUS M8Q 400G"])
+        memory.correct(&other)
+        XCTAssertEqual(other.items[0].name, "GRILLSAUS M8Q 400G")
+
+        next.title = "Dinner with Kim"
+        memory.learn(from: next)
+        var third = read("FJ0RD MAT", ["GRILLSAUS M8Q 400G"])
+        memory.correct(&third)
+        XCTAssertEqual(third.title, "Fjord Mat")   // the name of one bill is not the name of the shop
+        third.items[0].name = "GRILLSAUS M8Q 400G"; third.title = "FJ0RD MAT"
+        memory.learn(from: third)   // changed back
+        let saved = try JSONDecoder().decode(ReadingMemory.self, from: JSONEncoder().encode(memory))
+        XCTAssertEqual(saved, memory)
+        var fourth = read("FJ0RD MAT", ["GRILLSAUS M8Q 400G"])
+        saved.correct(&fourth)
+        XCTAssertEqual(fourth.title, "FJ0RD MAT")
+    }
     func testFindsTheSameItemTwice() async throws {
         let r = try await located(["KIOSK", "KAFFE  30,00", "BOLLE  25,00", "KAFFE  30,00", "TOTALT  85,00"])
         XCTAssertEqual(r.spots.map { $0?.y }, [1, 2, 3]); XCTAssertEqual(r.unsure, [])

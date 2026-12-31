@@ -8,6 +8,8 @@ public struct BillDraft: Sendable, Equatable {
         public var price: Int
         public var shares: [Int]
         public var fixed: [Int: Int]
+        /// The name as it was read, before anyone changed it.
+        public var read: String?
         /// Where it was read, to compare with the photo.
         public var photo: Data?
         public var spot: ReceiptSpot?
@@ -47,6 +49,8 @@ public struct BillDraft: Sendable, Equatable {
     public var keptPhotos: [Int] = []
     /// The reader was not sure about this receipt.
     public var check = false
+    /// The shop as it was read.
+    public var readStore: String?
     /// The total printed on the receipt.
     public var printedTotal: Int?
     /// The printed total, as long as the items do not add up to it and nobody has decided which one is right.
@@ -81,11 +85,13 @@ public struct BillDraft: Sendable, Equatable {
     public init(_ read: ScannedReceipt, photos: [Data], base: BillDraft, members: [Int]) {
         self = base
         title = read.store ?? base.title
+        readStore = read.store
         place = read.store ?? base.place
         category = read.category ?? base.category
         items = read.items.enumerated().map { i, line in
             var item = Item(name: line.name, price: line.price, shares: members)
             if read.spots.indices.contains(i), let spot = read.spots[i], photos.indices.contains(spot.photo - 1) { item.spot = spot; item.photo = photos[spot.photo - 1] }
+            item.read = line.name
             item.unsure = read.unsure.contains(i)
             return item
         }

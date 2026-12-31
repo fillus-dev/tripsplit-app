@@ -224,5 +224,10 @@
  "Lay the receipt flat in good light, with all of it in the picture. Then it is read best.": "明るい場所でレシートを平らに置き、全体を写すと、いちばん正確に読み取れます。",
  "The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.": "読み取り結果はレシートと100%一致しないことがあります。行をタップすると、写真で確認して直せます。",
  "Look at the lines one by one": "1行ずつ確認する",
- "Correct the items, or choose which amount is right, first.": "先に品目を直すか、正しい金額を選んでください。"
+ "Correct the items, or choose which amount is right, first.": "先に品目を直すか、正しい金額を選んでください。",
+ "Learned from your corrections": "修正から学んだこと",
+ "Names: %lld": "名前：%lld件",
+ "Forget the corrections?": "修正内容を消しますか？",
+ "When you correct a name, the app uses it the next time it reads the same shop's receipts. This stays on this phone. Your bills do not change.": "名前を直すと、次に同じ店のレシートを読むときにその名前を使います。この情報はこのiPhoneにだけ残ります。登録済みの会計は変わりません。",
+ "Forget": "消す"
 }

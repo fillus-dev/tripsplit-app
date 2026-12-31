@@ -65,6 +65,9 @@ struct GroupRef: Hashable, Identifiable { let place: Place; let id: Int }
     private(set) var server: ServerBook?
     private(set) var phoneTrips: [TripSummary] = []
     private(set) var serverTrips: [TripSummary] = []
+    /// What the readings have learned from corrections.
+    private(set) var memory = ReadingMemory()
+    @ObservationIgnored private var memoryFile: URL?
     var problem: String?
     /// An invitation that waits for a login.
     var invite: String?
@@ -75,9 +78,22 @@ struct GroupRef: Hashable, Identifiable { let place: Place; let id: Int }
                           : URL.applicationSupportDirectory.appendingPathComponent("Groups")
         do { phone = try LocalBook(folder: folder) }
         catch { problem = t("Your groups on this phone could not be read. Nothing has been deleted.", "อ่านกลุ่มในเครื่องนี้ไม่ได้ ข้อมูลยังไม่ถูกลบ", "Gruppene på denne telefonen kunne ikke leses. Ingenting er slettet.") }
+        memoryFile = folder.appendingPathComponent("learned.json")
+        if let data = memoryFile.flatMap({ try? Data(contentsOf: $0) }), let old = try? JSONDecoder().decode(ReadingMemory.self, from: data) { memory = old }
         if !demo, let text = UserDefaults.standard.string(forKey: "server"), let url = URL(string: text), let key = Keychain.read("login") {
             server = ServerBook(address: url, key: String(decoding: key, as: UTF8.self))
         }
+    }
+
+    func learn(from draft: BillDraft) {
+        var m = memory
+        m.learn(from: draft)
+        if m != memory { keep(m) }
+    }
+    func forget() { keep(ReadingMemory()) }
+    private func keep(_ m: ReadingMemory) {
+        memory = m
+        if let memoryFile { try? JSONEncoder().encode(m).write(to: memoryFile, options: .atomic) }
     }
 
     func book(_ place: Place) -> (any Book)? { place == .phone ? phone : server }

@@ -224,5 +224,10 @@
  "Lay the receipt flat in good light, with all of it in the picture. Then it is read best.": "Pon el recibo plano, con buena luz y entero en la foto. Así se lee mejor.",
  "The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.": "Puede que la lectura no coincida al 100 % con el recibo. Toca una línea para verla en la foto y corregirla.",
  "Look at the lines one by one": "Mira las líneas una por una",
- "Correct the items, or choose which amount is right, first.": "Primero corrige los artículos o elige qué importe es correcto."
+ "Correct the items, or choose which amount is right, first.": "Primero corrige los artículos o elige qué importe es correcto.",
+ "Learned from your corrections": "Aprendido de tus correcciones",
+ "Names: %lld": "Nombres: %lld",
+ "Forget the corrections?": "¿Olvidar las correcciones?",
+ "When you correct a name, the app uses it the next time it reads the same shop's receipts. This stays on this phone. Your bills do not change.": "Cuando corriges un nombre, la app lo usa la próxima vez que lee recibos de la misma tienda. Esto se queda en este teléfono. Tus cuentas no cambian.",
+ "Forget": "Olvidar"
 }

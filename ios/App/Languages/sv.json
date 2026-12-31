@@ -224,5 +224,10 @@
  "Lay the receipt flat in good light, with all of it in the picture. Then it is read best.": "Lägg kvittot plant i bra ljus, med hela kvittot i bilden. Då läses det bäst.",
  "The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.": "Läsningen kanske inte stämmer med kvittot till 100 %. Tryck på en rad för att se den i bilden och rätta den.",
  "Look at the lines one by one": "Titta på raderna en i taget",
- "Correct the items, or choose which amount is right, first.": "Rätta varorna eller välj vilket belopp som stämmer först."
+ "Correct the items, or choose which amount is right, first.": "Rätta varorna eller välj vilket belopp som stämmer först.",
+ "Learned from your corrections": "Lärt av dina rättelser",
+ "Names: %lld": "Namn: %lld",
+ "Forget the corrections?": "Glömma rättelserna?",
+ "When you correct a name, the app uses it the next time it reads the same shop's receipts. This stays on this phone. Your bills do not change.": "När du rättar ett namn använder appen det nästa gång den läser kvitton från samma butik. Det stannar på den här telefonen. Dina notor ändras inte.",
+ "Forget": "Glöm"
 }

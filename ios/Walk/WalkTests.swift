@@ -72,9 +72,17 @@ final class WalkTests: XCTestCase {
         see("Adds up")
         tap("Right, next")
         see("Line 4 of 4")
+        let name = app.textFields["Item"].firstMatch
+        name.tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "Coffee beans")
         tap("Done")
         tap("Next")
         see("How do you split it?")
+        tap("Save bill")
+
+        tap("Add bill")   // the same receipt again
+        XCTAssertTrue(app.staticTexts["Did we read it right?"].waitForExistence(timeout: 60))
+        see("Coffee beans")
     }
 
     func testChangeAndDeleteABill() {

@@ -224,5 +224,10 @@
  "Lay the receipt flat in good light, with all of it in the picture. Then it is read best.": "Læg kvitteringen fladt i godt lys, med det hele i billedet. Så læses den bedst.",
  "The reading may not match the receipt 100%. Tap a line to see it in the photo and correct it.": "Aflæsningen passer måske ikke 100 % med kvitteringen. Tryk på en linje for at se den på billedet og rette den.",
  "Look at the lines one by one": "Se på linjerne én ad gangen",
- "Correct the items, or choose which amount is right, first.": "Ret varerne, eller vælg først, hvilket beløb der er rigtigt."
+ "Correct the items, or choose which amount is right, first.": "Ret varerne, eller vælg først, hvilket beløb der er rigtigt.",
+ "Learned from your corrections": "Lært af dine rettelser",
+ "Names: %lld": "Navne: %lld",
+ "Forget the corrections?": "Glemme rettelserne?",
+ "When you correct a name, the app uses it the next time it reads the same shop's receipts. This stays on this phone. Your bills do not change.": "Når du retter et navn, bruger appen det næste gang, den læser kvitteringer fra samme butik. Det bliver på denne telefon. Dine regninger ændres ikke.",
+ "Forget": "Glem"
 }
