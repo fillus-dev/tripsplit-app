@@ -1,21 +1,31 @@
-# Builds and tests the iPhone app on a Mac, and puts pictures of it in the log and in an artifact.
-# By hand it can also send the app to TestFlight. That needs the secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and APPLE_TEAM_ID.
+# Builds and tests the iPhone app on a Mac. A push only runs the quick tests of the core.
+# By hand you choose what has changed: some screens, some walks through the app, or everything (before a release to the App Store).
+# "testflight" only sends the app, without testing again. It needs the secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and APPLE_TEAM_ID.
 name: iOS
 on:
   workflow_dispatch:
     inputs:
-      testflight:
-        description: Sign and upload to TestFlight (needs the four secrets)
-        type: boolean
-        default: false
+      core: {description: Test the core, type: boolean, default: false}
+      walk: {description: 'Walks to do, like "testCompareAReadingWithThePhoto testShoppingAndPlan", or "all"', type: string, default: ''}
+      screens: {description: 'Screens to take pictures of, like "scan settings"', type: string, default: ''}
+      languages: {description: Languages of those pictures, type: string, default: en}
+      device: {description: iPhone or iPad, type: string, default: iPhone}
+      look: {description: light or dark, type: string, default: light}
+      all: {description: Everything, type: boolean, default: false}
+      testflight: {description: Sign and upload to TestFlight, type: boolean, default: false}
   push:
     branches: [main]
-    paths: [ios/**, fixtures/**, .github/workflows/ios.yml]
+    paths: [ios/Core/**, ios/App/**, ios/check-languages.py, fixtures/**]
+concurrency:
+  # A new push makes the tests of the one before it useless.
+  group: ios-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   test:
     name: Test the core, with Apple's text recognition
+    if: github.event_name == 'push' || inputs.core || inputs.all
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -23,19 +33,22 @@ jobs:
       - run: python3 ios/check-languages.py
       - run: swift test --package-path ios/Core
   pictures:
+    if: inputs.screens || inputs.all
     runs-on: macos-26
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         # Several Macs at the same time, because every picture takes a while.
-        include:
-          - {name: light, device: iPhone, look: light, language: en, screens: empty groups bills settle shopping plan bill more}
-          - {name: steps, device: iPhone, look: light, language: en, screens: photo scan check split new settings paywall}
-          - {name: dark, device: iPhone, look: dark, language: th, screens: empty groups bills settle bill photo scan check split settings}
-          - {name: ipad, device: iPad, look: light, language: nb, screens: groups bills settle split bill}
-          - {name: europe, device: iPhone, look: light, language: sv da de fr, screens: groups bills settle photo scan split settings}
-          - {name: world, device: iPhone, look: light, language: es pt-BR ja zh-Hans, screens: groups bills settle photo scan split settings}
+        include: >-
+          ${{ fromJSON(inputs.all && '[
+          {"name": "light", "device": "iPhone", "look": "light", "language": "en", "screens": "empty groups bills settle shopping plan bill more"},
+          {"name": "steps", "device": "iPhone", "look": "light", "language": "en", "screens": "photo scan check split new settings paywall"},
+          {"name": "dark", "device": "iPhone", "look": "dark", "language": "th", "screens": "empty groups bills settle bill photo scan check split settings"},
+          {"name": "ipad", "device": "iPad", "look": "light", "language": "nb", "screens": "groups bills settle split bill"},
+          {"name": "europe", "device": "iPhone", "look": "light", "language": "sv da de fr", "screens": "groups bills settle photo scan split settings"},
+          {"name": "world", "device": "iPhone", "look": "light", "language": "es pt-BR ja zh-Hans", "screens": "groups bills settle photo scan split settings"}
+          ]' || format('[{{"name":"chosen","device":"{0}","look":"{1}","language":"{2}","screens":"{3}"}}]', inputs.device, inputs.look, inputs.languages, inputs.screens)) }}
     defaults:
       run:
         working-directory: ios
@@ -76,6 +89,7 @@ jobs:
           retention-days: 7
   walk:
     name: Use the app like a person
+    if: inputs.walk || inputs.all
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
@@ -84,17 +98,21 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - run: brew install xcodegen && xcodegen
-      - run: |
+      - env:
+          WALK: ${{ inputs.all && 'all' || inputs.walk }}
+        run: |
           id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          only=(); if [ "$WALK" != all ]; then for w in $WALK; do only+=("-only-testing:Walk/WalkTests/$w"); done; fi
           set -o pipefail
           xcodebuild test -project FillSplit.xcodeproj -scheme FillSplit -derivedDataPath build/dd -resultBundlePath build/walk.xcresult \
-            -destination "id=$id" CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual | grep -E "error:|Test Case|TEST|t = .*(Tap|Find)" || exit 1
+            -destination "id=$id" ${only[@]+"${only[@]}"} CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual | grep -E "error:|Test Case|TEST|t = .*(Tap|Find)" || exit 1
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with: {name: walk, path: ios/build/walk.xcresult, retention-days: 7}
   release:
-    # Checks that the app can be archived. Only sends it to Apple when the tests and the pictures went well.
+    # Waits for whatever was chosen above, and does not send when that failed.
     needs: [test, pictures, walk]
+    if: inputs.testflight && !failure() && !cancelled()
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
@@ -117,7 +135,6 @@ jobs:
             echo "$key $(plutil -extract $key raw "$app/Info.plist")"
           done
       - name: Upload to TestFlight
-        if: inputs.testflight
         env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
