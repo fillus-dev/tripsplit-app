@@ -5,73 +5,91 @@ import TripSplitCore
     @State private var model = AppModel()
     var body: some Scene {
         WindowGroup {
-            GroupsView().environment(model).tint(Theme.teal)
+            GroupsView().environment(model).tint(Theme.brand)
         }
     }
 }
 
 struct GroupsView: View {
+    enum Sheet: String, Identifiable { case new, settings, paywall; var id: String { rawValue } }
     @Environment(AppModel.self) private var model
     @State private var path: [GroupRef] = []
-    @State private var adding = false
-    @State private var settings = false
-    @State private var demoPaywall = false
+    @State private var sheet: Sheet?
+
+    private var trips: [TripSummary] { model.phoneTrips + model.serverTrips }
 
     var body: some View {
         @Bindable var model = model
         NavigationStack(path: $path) {
-            List {
-                section(t("On this phone", "ในเครื่องนี้", "På denne telefonen"), .phone, model.phoneTrips)
-                if model.server != nil { section(t("Shared with friends", "แชร์กับเพื่อน", "Delt med venner"), .server, model.serverTrips) }
-            }
-            .paper()
-            .overlay {
-                if model.phoneTrips.isEmpty && model.serverTrips.isEmpty {
-                    ContentUnavailableView {
-                        Label(t("No groups yet", "ยังไม่มีกลุ่ม", "Ingen grupper ennå"), systemImage: "person.3")
-                    } description: {
-                        Text(t("Make a group for a trip or a home, then add bills.", "สร้างกลุ่มสำหรับทริปหรือบ้าน แล้วเพิ่มบิลได้เลย", "Lag en gruppe for en tur eller et hjem, og legg til regninger."))
-                    } actions: {
-                        Button(t("New group", "กลุ่มใหม่", "Ny gruppe")) { adding = true }.buttonStyle(.borderedProminent)
-                    }
-                }
-            }
-            .navigationTitle("FillSplit")
-            .navigationDestination(for: GroupRef.self) { GroupView(ref: $0) }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { settings = true } label: { Label(t("Settings", "ตั้งค่า", "Innstillinger"), systemImage: "gearshape") } }
-                ToolbarItem(placement: .primaryAction) { Button { adding = true } label: { Label(t("New group", "กลุ่มใหม่", "Ny gruppe"), systemImage: "plus") } }
+            Page(title: "FillSplit") {} right: {
+                RoundButton(icon: "gearshape.fill", label: t("Settings", "ตั้งค่า", "Innstillinger")) { sheet = .settings }
+            } content: {
+                if trips.isEmpty { welcome } else { groups }
             }
             .refreshable { await model.reload() }
-            .sheet(isPresented: $adding) { GroupEditor { path = [$0] } }
-            .sheet(isPresented: $settings) { SettingsView() }
-            .sheet(isPresented: $demoPaywall) { PaywallView() }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: GroupRef.self) { GroupView(ref: $0) }
+            .problem($model.problem)
+            .sheet(item: $sheet) { s in
+                switch s {
+                case .new: GroupEditor { path = [$0] }
+                case .settings: SettingsView()
+                case .paywall: PaywallView()
+                }
+            }
         }
-        .problem($model.problem)
         .task {
             await demo()
             await model.reload()
         }
     }
 
+    // MARK: No groups yet
+
+    private var welcome: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(t("Split the bill without the maths", "หารบิลกัน ไม่ต้องคิดเลขเอง", "Del regningen uten hoderegning"))
+                .font(.display(34)).fixedSize(horizontal: false, vertical: true).padding(.top, 36)
+            Text(t("For a trip, a home or dinner with friends.", "ใช้กับทริป บ้าน หรือมื้อเย็นกับเพื่อน", "For turen, hjemmet eller middag med venner.")).foregroundStyle(Theme.ink2)
+            VStack(alignment: .leading, spacing: 14) {
+                promise("camera.fill", TripSplitCore.Category.food.color, t("Take a photo of the receipt", "ถ่ายรูปใบเสร็จ", "Ta bilde av kvitteringen"))
+                promise("hand.tap.fill", TripSplitCore.Category.drink.color, t("Tap who had what", "แตะว่าใครกินอะไร", "Trykk på hvem som hadde hva"))
+                promise("arrow.left.arrow.right", TripSplitCore.Category.transport.color, t("See who pays whom", "ดูว่าใครโอนให้ใคร", "Se hvem som betaler hvem"))
+            }.card(18)
+            Button { sheet = .new } label: { Label(t("Make a group", "สร้างกลุ่ม", "Lag en gruppe"), systemImage: "plus") }.buttonStyle(.main)
+        }
+    }
+    private func promise(_ icon: String, _ color: Color, _ text: String) -> some View {
+        HStack(spacing: 14) { Tile(icon: icon, color: color); Text(text).font(.body.weight(.medium)) }
+    }
+
+    // MARK: The groups
+
+    @ViewBuilder private var groups: some View {
+        let sums = Dictionary(grouping: trips, by: \.currency).mapValues { $0.reduce(0) { $0 + $1.myNet } }
+            .sorted { (abs($0.value), $1.key) > (abs($1.value), $0.key) }
+        if let main = sums.first { StatusCard(net: main.value, currency: main.key, label: t("Across all your groups", "รวมทุกกลุ่ม", "I alle gruppene dine")) }
+        let others = sums.dropFirst().filter { $0.value != 0 }
+        if !others.isEmpty { Text(others.map { signed($0.value, $0.key) }.joined(separator: "   ")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink2).padding(.horizontal, 4) }
+        section(model.server == nil ? t("My groups", "กลุ่มของฉัน", "Mine grupper") : t("On this phone", "ในเครื่องนี้", "På denne telefonen"), .phone, model.phoneTrips)
+        section(t("Shared with friends", "แชร์กับเพื่อน", "Delt med venner"), .server, model.serverTrips)
+        Button { sheet = .new } label: { Label(t("New group", "กลุ่มใหม่", "Ny gruppe"), systemImage: "plus") }.buttonStyle(.ghost).padding(.top, 4)
+    }
+
     @ViewBuilder private func section(_ title: String, _ place: Place, _ trips: [TripSummary]) -> some View {
         if !trips.isEmpty {
-            Section(title) {
-                ForEach(trips) { trip in
-                    NavigationLink(value: GroupRef(place: place, id: trip.id)) {
-                        HStack(spacing: 12) {
-                            Text(trip.emoji ?? "👥").font(.title2)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(trip.name).font(.headline)
-                                Text(trip.members.map(\.shown).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Spacer()
-                            Balance(net: trip.myNet, currency: trip.currency)
+            Heading(text: title, more: "\(trips.count)")
+            Rows(items: trips) { trip in
+                Button { path = [GroupRef(place: place, id: trip.id)] } label: {
+                    Line(title: trip.name, sub: trip.members.map(\.shown).joined(separator: ", ")) { GroupTile(emoji: trip.emoji) } end: {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            if trip.myNet == 0 { Image(systemName: "checkmark").fontWeight(.bold).foregroundStyle(Theme.ink3) } else { Amount(text: signed(trip.myNet, trip.currency), color: Theme.net(trip.myNet)) }
+                            Text(trip.myNet > 0 ? t("you get", "ได้คืน", "du får") : trip.myNet < 0 ? t("you owe", "ต้องจ่าย", "du skylder") : t("settled", "เคลียร์แล้ว", "oppgjort"))
+                                .font(.footnote).foregroundStyle(Theme.ink3)
                         }
                     }
-                }
+                }.buttonStyle(RowButtonStyle())
             }
-            .listRowBackground(Theme.card)
         }
     }
 
@@ -79,7 +97,7 @@ struct GroupsView: View {
     private func demo() async {
         guard let screen = ProcessInfo.processInfo.environment["DEMO"], let book = model.phone else { return }
         do {
-            let id = try await book.save(TripDraft(name: "Lofoten", emoji: "🏔️", currency: "NOK"), trip: nil)
+            let id = try await book.save(TripDraft(name: "Lofoten", emoji: "✈️", currency: "NOK"), trip: nil)
             for n in ["Kim", "Ada", "Bo"] { try await book.add(member: n, trip: id) }
             var d = try await book.detail(id)
             let ids = d.members.map(\.id)
@@ -90,26 +108,27 @@ struct GroupsView: View {
             var b = BillDraft(paidBy: ids[1], members: ids, currency: "NOK")
             b.title = "Ferry"; b.category = .transport; b.total = 62400
             try await book.save(b, in: d)
-            try await book.save(ShoppingItem(name: "Coffee", store: "Fjord Mat", price: 7490), trip: id)
-            d = try await book.detail(id)
-            if screen != "groups" && screen != "paywall" { path = [GroupRef(place: .phone, id: id)] }
-            if screen == "paywall" { demoPaywall = true }
-        } catch { model.problem = words(error) }
-    }
-}
-
-struct Balance: View {
-    let net: Int
-    let currency: String
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 1) {
-            if net == 0 {
-                Text(t("Settled", "เคลียร์แล้ว", "Gjort opp")).font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text(net > 0 ? t("You get", "ได้คืน", "Du får") : t("You owe", "ต้องจ่าย", "Du skylder")).font(.caption2).foregroundStyle(.secondary)
-                Text(Money.text(abs(net), currency)).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(net > 0 ? Theme.plus : Theme.minus)
+            var c = BillDraft(paidBy: ids[0], members: ids, currency: "NOK", at: Date(timeIntervalSinceNow: -86400))
+            c.title = "Cabin"; c.category = .stay; c.total = 210000
+            try await book.save(c, in: d)
+            try await book.save(ShoppingItem(name: "Coffee", qty: "2", store: "Fjord Mat", price: 7490), trip: id)
+            try await book.save(ShoppingItem(name: "Firewood"), trip: id)
+            try await book.save(ShoppingItem(name: "Bread", done: 1), trip: id)
+            try await book.save(Plan(day: "2027-01-02", time: "09:30", title: "Ferry to Moskenes", estCost: 62400), trip: id)
+            try await book.save(Plan(day: "2027-01-02", time: "13:00", title: "Hike to Reinebringen"), trip: id)
+            try await book.save(Plan(day: "2027-01-03", time: "18:00", title: "Dinner in Å"), trip: id)
+            let home = try await book.save(TripDraft(name: "Home", emoji: "🏠", currency: "NOK", kind: .home), trip: nil)
+            for n in ["Kim", "Liv"] { try await book.add(member: n, trip: home) }
+            d = try await book.detail(home)
+            var e = BillDraft(paidBy: d.members[1].id, members: d.members.map(\.id), currency: "NOK")
+            e.title = "Internet"; e.category = .home; e.total = 59900
+            try await book.save(e, in: d)
+            switch screen {
+            case "groups": break
+            case "paywall", "settings", "new": sheet = Sheet(rawValue: screen)
+            default: path = [GroupRef(place: .phone, id: id)]
             }
-        }
+        } catch { model.problem = words(error) }
     }
 }
 
@@ -130,41 +149,45 @@ struct GroupEditor: View {
         if let trip = detail?.trip { _draft = State(initialValue: TripDraft(name: trip.name, emoji: trip.emoji ?? "👥", currency: trip.currency, kind: trip.kind ?? .group)) }
     }
 
+    private var ready: Bool { !busy && !clean(draft.name).isEmpty && (detail != nil || shared || !clean(names[0]).isEmpty) }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField(t("Name", "ชื่อกลุ่ม", "Navn"), text: $draft.name)
-                    Picker(t("Type", "ประเภท", "Type"), selection: $draft.kind) { ForEach(Kind.allCases, id: \.self) { Text("\($0.emoji) \($0.word)").tag($0) } }
-                        .onChange(of: draft.kind) { draft.emoji = draft.kind.emoji }
-                    Picker(t("Currency", "สกุลเงิน", "Valuta"), selection: $draft.currency) { ForEach(Money.currencies, id: \.self) { Text($0) } }
-                        .disabled(!(detail?.bills.isEmpty ?? true))
-                }
-                if detail == nil {
-                    if model.server != nil {
-                        Section {
-                            Toggle(t("Share with friends", "แชร์กับเพื่อน", "Del med venner"), isOn: $shared)
-                        } footer: { Text(t("Shared groups live on your server. You invite people with a link.", "กลุ่มที่แชร์อยู่บนเซิร์ฟเวอร์ของคุณ ชวนเพื่อนด้วยลิงก์", "Delte grupper ligger på serveren din. Du inviterer med en lenke.")) }
+        SheetPage(title: detail == nil ? t("New group", "กลุ่มใหม่", "Ny gruppe") : t("Edit group", "แก้ไขกลุ่ม", "Rediger gruppe")) {
+            HStack(spacing: 8) { ForEach(Kind.allCases, id: \.self, content: kind) }
+            Labeled(label: t("Name of the group", "ชื่อกลุ่ม", "Navn på gruppen")) { TextField(t("Lofoten 2027", "ทริปเชียงใหม่", "Lofoten 2027"), text: $draft.name).input() }
+            if detail?.bills.isEmpty ?? true { Labeled(label: t("Currency", "สกุลเงิน", "Valuta")) { CurrencyField(currency: $draft.currency) } }
+            if detail == nil {
+                if model.server != nil {
+                    Labeled(label: t("Who can see it", "ใครเห็นกลุ่มนี้", "Hvem kan se den")) {
+                        Segments(options: [(false, t("Only this phone", "เฉพาะเครื่องนี้", "Bare denne telefonen")), (true, t("Shared with friends", "แชร์กับเพื่อน", "Delt med venner"))], chosen: $shared)
                     }
-                    if !shared {
-                        Section(t("People", "คนในกลุ่ม", "Personer")) {
-                            ForEach(names.indices, id: \.self) { i in
-                                TextField(i == 0 ? t("Your name", "ชื่อคุณ", "Navnet ditt") : t("Name", "ชื่อ", "Navn"), text: $names[i]).textContentType(i == 0 ? .givenName : nil)
+                    if shared { Note(text: t("Shared groups live on your server. You invite people with a link.", "กลุ่มที่แชร์อยู่บนเซิร์ฟเวอร์ของคุณ ชวนเพื่อนด้วยลิงก์", "Delte grupper ligger på serveren din. Du inviterer med en lenke."), icon: "link", info: true) }
+                }
+                if !shared {
+                    Labeled(label: t("People", "คนในกลุ่ม", "Personer")) {
+                        ForEach(names.indices, id: \.self) { i in
+                            HStack(spacing: 10) {
+                                Avatar(member: Member(id: i + 1, name: clean(names[i]).isEmpty ? "?" : names[i]))
+                                TextField(i == 0 ? t("Your name", "ชื่อคุณ", "Navnet ditt") : t("Name", "ชื่อ", "Navn"), text: $names[i]).textContentType(i == 0 ? .givenName : nil).input()
                             }
-                            Button(t("Add person", "เพิ่มคน", "Legg til person"), systemImage: "plus") { names.append("") }
                         }
+                        Button { names.append("") } label: { Label(t("Add person", "เพิ่มคน", "Legg til person"), systemImage: "plus") }.buttonStyle(LinkButtonStyle())
                     }
                 }
             }
-            .paper()
-            .navigationTitle(detail == nil ? t("New group", "กลุ่มใหม่", "Ny gruppe") : t("Edit group", "แก้ไขกลุ่ม", "Rediger gruppe"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(t("Cancel", "ยกเลิก", "Avbryt")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(t("Save", "บันทึก", "Lagre")) { save() }.disabled(busy || clean(draft.name).isEmpty || (detail == nil && !shared && clean(names[0]).isEmpty)) }
-            }
-            .problem($problem)
+        } bottom: {
+            Button(detail == nil ? t("Make the group", "สร้างกลุ่ม", "Lag gruppen") : t("Save", "บันทึก", "Lagre")) { save() }.buttonStyle(.main).disabled(!ready)
         }
+        .problem($problem)
+    }
+
+    private func kind(_ k: Kind) -> some View {
+        let on = draft.kind == k
+        return Button { draft.kind = k; draft.emoji = k.emoji } label: {
+            VStack(spacing: 8) { GroupTile(emoji: k.emoji); Text(k.word).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink) }
+                .frame(maxWidth: .infinity).padding(.vertical, 14).background(on ? Theme.brandSoft : Theme.card, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(on ? Theme.brand : Theme.line, lineWidth: on ? 2 : 1.5)).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func clean(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }

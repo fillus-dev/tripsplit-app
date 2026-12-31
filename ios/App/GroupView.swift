@@ -2,16 +2,28 @@ import SwiftUI
 import TripSplitCore
 
 struct GroupView: View {
-    enum Tab: CaseIterable { case bills, settle, shopping, plan }
+    enum Tab: String, CaseIterable {
+        case bills, settle, shopping, plan
+        var word: String {
+            switch self {
+            case .bills: t("Bills", "บิล", "Regninger"); case .settle: t("Settle", "เคลียร์", "Oppgjør")
+            case .shopping: t("Shopping", "ซื้อของ", "Handle"); case .plan: t("Plan", "แผน", "Plan")
+            }
+        }
+        var icon: String { switch self { case .bills: "doc.text"; case .settle: "arrow.left.arrow.right"; case .shopping: "cart"; case .plan: "calendar" } }
+    }
     enum Sheet: Identifiable {
-        case newBill, bill(Bill), pick(Bill), edit, people, shopping(ShoppingItem), plan(Plan)
+        case bill(Bill), pick(Bill), more, edit, people, delete, shopping(ShoppingItem), plan(Plan)
         var id: String {
             switch self {
-            case .newBill: "new"; case .bill(let b): "bill\(b.id)"; case .pick(let b): "pick\(b.id)"; case .edit: "edit"; case .people: "people"
+            case .bill(let b): "bill\(b.id)"; case .pick(let b): "pick\(b.id)"; case .more: "more"; case .edit: "edit"; case .people: "people"; case .delete: "delete"
             case .shopping(let s): "shopping\(s.id)"; case .plan(let p): "plan\(p.id)"
             }
         }
     }
+    /// The editor covers the whole screen.
+    struct Editing: Identifiable { let id = UUID(); var bill: Bill? }
+
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let ref: GroupRef
@@ -19,191 +31,240 @@ struct GroupView: View {
     @State private var me = 0
     @State private var tab = Tab.bills
     @State private var sheet: Sheet?
-    @State private var deleting = false
+    @State private var editing: Editing?
+    /// Opens when the sheet has gone.
+    @State private var after: (() -> Void)?
     @State private var problem: String?
 
     var body: some View {
-        Group {
+        Page(title: detail?.trip.name ?? "") {
+            RoundButton(icon: "chevron.left", label: t("Back", "กลับ", "Tilbake")) { dismiss() }
+        } right: {
+            if detail != nil { RoundButton(icon: "ellipsis", label: t("More", "เพิ่มเติม", "Mer")) { sheet = .more } }
+        } content: {
             if let d = detail {
-                List {
-                    Section {
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(t("Spent together", "ใช้ไปทั้งหมด", "Brukt sammen")).font(.caption).foregroundStyle(.secondary)
-                                    Text(Money.text(d.bills.reduce(0) { $0 + $1.total }, d.trip.currency)).font(.title2.weight(.semibold)).monospacedDigit()
-                                }
-                                Spacer()
-                                Balance(net: d.net[me] ?? 0, currency: d.trip.currency)
-                            }
-                            Picker("", selection: $tab) {
-                                Text(t("Bills", "บิล", "Regninger")).tag(Tab.bills)
-                                Text(t("Settle", "เคลียร์เงิน", "Oppgjør")).tag(Tab.settle)
-                                Text(t("Shopping", "ซื้อของ", "Handle")).tag(Tab.shopping)
-                                Text(t("Plan", "แผน", "Plan")).tag(Tab.plan)
-                            }.pickerStyle(.segmented).labelsHidden()
-                        }
-                    }.listRowBackground(Theme.card)
-                    Group {
-                        switch tab {
-                        case .bills: bills(d)
-                        case .settle: settle(d)
-                        case .shopping: shopping(d)
-                        case .plan: plans(d)
-                        }
-                    }.listRowBackground(Theme.card)
+                switch tab {
+                case .bills: bills(d)
+                case .settle: settle(d)
+                case .shopping: shopping(d)
+                case .plan: plans(d)
                 }
-                .refreshable { await load() }
-            } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            } else { ProgressView().tint(Theme.brand).frame(maxWidth: .infinity).padding(.top, 120) }
         }
-        .paper()
-        .navigationTitle(detail?.trip.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if let d = detail { menu(d) } }
-        .sheet(item: $sheet) { open($0) }
-        .confirmationDialog(t("Delete this group and all its bills?", "ลบกลุ่มนี้และบิลทั้งหมด?", "Slette gruppen og alle regningene?"), isPresented: $deleting, titleVisibility: .visible) {
-            Button(t("Delete", "ลบ", "Slett"), role: .destructive) { act({ try await $0.deleteTrip(ref.id) }) { await model.reload(); dismiss() } }
-        }
+        .refreshable { await load() }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bar }
+        .toolbar(.hidden, for: .navigationBar)
         .problem($problem)
+        .sheet(item: $sheet, onDismiss: { after?(); after = nil }) { open($0) }
+        .fullScreenCover(item: $editing) { e in
+            if let d = detail, let book = model.book(ref.place) {
+                let ids = d.members.map(\.id)
+                BillEditor(book: book, detail: d, me: me, draft: e.bill.map { BillDraft($0, members: ids, currency: d.trip.currency) } ?? BillDraft(paidBy: me, members: ids, currency: d.trip.currency),
+                           canPick: ref.place == .server, saved: saved)
+            }
+        }
         .task {
             await load()
             switch ProcessInfo.processInfo.environment["DEMO"] {
-            case "settle": tab = .settle
-            case "bill": if let b = detail?.bills.last { sheet = .bill(b) }
-            default: break
+            case "bill": if let b = detail?.bills.first(where: { $0.items.count > 1 }) { sheet = .bill(b) }
+            case "photo": editing = Editing()
+            case "check", "split": editing = Editing(bill: detail?.bills.first { $0.items.count > 1 })
+            case "more": sheet = .more
+            case let name?: tab = Tab(rawValue: name) ?? .bills
+            case nil: break
             }
         }
     }
 
-    @ToolbarContentBuilder private func menu(_ d: TripDetail) -> some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                switch tab {
-                case .shopping: sheet = .shopping(ShoppingItem())
-                case .plan: sheet = .plan(Plan(day: String(BillDraft.stamp.string(from: Date()).prefix(10))))
-                default: sheet = .newBill
-                }
-            } label: { Label(t("Add", "เพิ่ม", "Legg til"), systemImage: "plus") }
+    // MARK: The bar at the bottom
+
+    private var bar: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            item(.bills); item(.settle)
+            Button { editing = Editing() } label: {
+                VStack(spacing: 3) {
+                    Image(systemName: "camera.fill").font(.system(size: 24, weight: .semibold)).foregroundStyle(Theme.brandInk)
+                        .frame(width: 60, height: 60).background(Theme.brand, in: Circle()).overlay(Circle().stroke(Theme.bg, lineWidth: 5))
+                        .shadow(color: Theme.brand.opacity(0.35), radius: 10, y: 6)
+                    Text(t("Add bill", "เพิ่มบิล", "Ny regning")).font(.caption.weight(.semibold)).foregroundStyle(Theme.brand).lineLimit(1).minimumScaleFactor(0.7)
+                }.frame(maxWidth: .infinity)
+            }.buttonStyle(.plain).disabled(detail == nil).padding(.top, -26)
+            item(.shopping); item(.plan)
         }
-        ToolbarItem(placement: .secondaryAction) { Button(t("People", "คนในกลุ่ม", "Personer"), systemImage: "person.2") { sheet = .people } }
-        ToolbarItem(placement: .secondaryAction) { Button(t("Edit group", "แก้ไขกลุ่ม", "Rediger gruppe"), systemImage: "pencil") { sheet = .edit } }
-        if ref.place == .server, let code = d.trip.inviteCode, let server = model.server {
-            ToolbarItem(placement: .secondaryAction) { ShareLink(t("Invite friends", "ชวนเพื่อน", "Inviter venner"), item: server.invitation(code)) }
-        }
-        ToolbarItem(placement: .secondaryAction) { Button(t("Delete group", "ลบกลุ่ม", "Slett gruppe"), systemImage: "trash", role: .destructive) { deleting = true } }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, 8).padding(.bottom, 4)
+        .frame(maxWidth: 520).frame(maxWidth: .infinity)
+        .background(alignment: .top) { Theme.card.overlay(alignment: .top) { Theme.line.frame(height: 1) }.ignoresSafeArea() }
     }
+    private func item(_ x: Tab) -> some View {
+        Button { tab = x } label: {
+            VStack(spacing: 4) {
+                Image(systemName: x.icon).font(.system(size: 20, weight: tab == x ? .bold : .medium)).frame(height: 24)
+                Text(x.word).font(.caption.weight(tab == x ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(tab == x ? Theme.brand : Theme.ink3).padding(.top, 9).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(tab == x ? .isSelected : [])
+    }
+
+    // MARK: Sheets
+
+    private func saved() { Task { await load(); await model.reload() } }
+    /// Closes the open sheet first; two at a time are not possible.
+    private func then(_ next: @escaping () -> Void) { after = next; sheet = nil }
 
     @ViewBuilder private func open(_ s: Sheet) -> some View {
         if let d = detail, let book = model.book(ref.place) {
-            let saved: () -> Void = { Task { await load(); await model.reload() } }
             switch s {
-            case .newBill: BillEditor(book: book, detail: d, draft: BillDraft(paidBy: me, members: d.members.map(\.id), currency: d.trip.currency), canPick: ref.place == .server, saved: saved)
-            case .bill(let b): BillEditor(book: book, detail: d, draft: BillDraft(b, members: d.members.map(\.id), currency: d.trip.currency), canPick: ref.place == .server, saved: saved)
+            case .bill(let b): BillSheet(book: book, detail: d, me: me, bill: b, edit: { then { editing = Editing(bill: b) } }, delete: { act { try await $0.deleteBill(b.id, trip: ref.id) } })
             case .pick(let b): if let server = model.server { PickItems(server: server, trip: ref.id, bill: b, me: me, currency: d.trip.currency, saved: saved) }
+            case .more: more(d)
             case .edit: GroupEditor(detail: d, place: ref.place) { _ in saved() }
             case .people: PeopleView(ref: ref, detail: d, me: me, saved: saved)
-            case .shopping(let i): ShoppingEditor(item: i) { item in act { try await $0.save(item, trip: ref.id) } }
-            case .plan(let p): PlanEditor(plan: p) { plan in act { try await $0.save(plan, trip: ref.id) } }
+            case .delete:
+                ConfirmSheet(title: t("Delete the group?", "ลบกลุ่มนี้?", "Slette gruppen?"),
+                             text: t("“\(d.trip.name)” and its \(d.bills.count) bills are deleted for good.", "“\(d.trip.name)” และบิลทั้ง \(d.bills.count) ใบจะถูกลบถาวร", "«\(d.trip.name)» og de \(d.bills.count) regningene slettes for godt."),
+                             button: t("Delete group", "ลบกลุ่ม", "Slett gruppen")) { act({ try await $0.deleteTrip(ref.id) }) { await model.reload(); dismiss() } }
+            case .shopping(let i): ShoppingEditor(item: i, save: { item in act { try await $0.save(item, trip: ref.id) } }, delete: { act { try await $0.deleteShopping(i.id, trip: ref.id) } })
+            case .plan(let p): PlanEditor(plan: p, save: { plan in act { try await $0.save(plan, trip: ref.id) } }, delete: { act { try await $0.deletePlan(p.id, trip: ref.id) } })
             }
         }
     }
+
+    private func more(_ d: TripDetail) -> some View {
+        SheetPage(title: d.trip.name) {
+            VStack(spacing: 0) {
+                Button { then { sheet = .people } } label: { Line(title: t("People", "คนในกลุ่ม", "Personer"), sub: d.members.map(\.shown).joined(separator: ", ")) { Tile(icon: "person.2.fill") } end: { Chevron() } }
+                if ref.place == .server, let code = d.trip.inviteCode, let server = model.server {
+                    Theme.line2.frame(height: 1)
+                    ShareLink(item: server.invitation(code)) { Line(title: t("Invite friends", "ชวนเพื่อน", "Inviter venner"), sub: t("Send a link", "ส่งลิงก์ให้เพื่อน", "Send en lenke")) { Tile(icon: "link") } end: { Chevron() } }
+                }
+                Theme.line2.frame(height: 1)
+                Button { then { sheet = .edit } } label: { Line(title: t("Edit group", "แก้ไขกลุ่ม", "Rediger gruppe"), sub: t("Name, type and currency", "ชื่อ ประเภท และสกุลเงิน", "Navn, type og valuta")) { Tile(icon: "pencil") } end: { Chevron() } }
+            }.buttonStyle(RowButtonStyle()).card()
+            Button { then { sheet = .delete } } label: { Label(t("Delete group", "ลบกลุ่ม", "Slett gruppe"), systemImage: "trash") }.buttonStyle(.danger).padding(.top, 8)
+        }.presentationDetents([.medium, .large])
+    }
+
+    // MARK: Bills
 
     @ViewBuilder private func bills(_ d: TripDetail) -> some View {
-        Section {
-            if d.bills.isEmpty { Text(t("No bills yet. Tap + to add or scan one.", "ยังไม่มีบิล แตะ + เพื่อเพิ่มหรือสแกน", "Ingen regninger ennå. Trykk + for å legge til eller skanne.")).foregroundStyle(.secondary) }
-            ForEach(d.bills) { b in
+        StatusCard(net: d.net[me] ?? 0, currency: d.trip.currency, label: t("Your balance in this group", "ยอดของคุณในกลุ่มนี้", "Din saldo i gruppen"),
+                   action: (t("See who pays whom", "ดูว่าใครต้องโอน", "Se hvem som betaler hvem"), { tab = .settle }))
+        Heading(text: t("Bills", "บิล", "Regninger"), more: d.bills.isEmpty ? nil : t("\(money(d, d.bills)) in all", "รวม \(money(d, d.bills))", "\(money(d, d.bills)) totalt"))
+        if d.bills.isEmpty { Empty(icon: "doc.text", text: t("No bills yet. Tap the camera to add the first one.", "ยังไม่มีบิล แตะปุ่มกล้องเพื่อเพิ่มบิลแรก", "Ingen regninger ennå. Trykk på kameraet for å legge til den første.")) }
+        let days = Dictionary(grouping: d.bills) { String($0.billAt.prefix(10)) }.sorted { $0.key > $1.key }
+        ForEach(days, id: \.key) { day, bills in
+            HStack { Text(longDay(day)); Spacer(); Text(money(d, bills)).monospacedDigit() }.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink3).padding(.horizontal, 4).padding(.top, 4)
+            Rows(items: bills) { b in
                 Button { sheet = b.isClaiming ? .pick(b) : .bill(b) } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: b.kind.icon).foregroundStyle(Theme.teal).frame(width: 34, height: 34).background(Theme.mint, in: Circle())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(b.title.isEmpty ? b.kind.word : b.title)
-                            Text(b.isClaiming ? t("Pick what you had", "เลือกรายการของคุณ", "Velg det du hadde")
-                                 : t("\(d.name(b.paidBy)) paid", "\(d.name(b.paidBy)) จ่าย", "\(d.name(b.paidBy)) betalte") + " · " + b.billAt.prefix(10))
-                                .font(.caption).foregroundStyle(b.isClaiming ? AnyShapeStyle(Theme.teal) : AnyShapeStyle(.secondary))
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(Money.text(b.total, d.trip.currency)).monospacedDigit()
-                            if let mine = b.shares[me] { Text(t("You: ", "คุณ: ", "Du: ") + Money.text(mine, d.trip.currency)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
-                        }
-                    }.contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .swipeActions { Button(t("Delete", "ลบ", "Slett"), role: .destructive) { act { try await $0.deleteBill(b.id, trip: ref.id) } } }
+                    Line(title: b.title.isEmpty ? b.kind.word : b.title, sub: b.isClaiming ? t("Tap what you had", "แตะรายการของคุณ", "Trykk på det du hadde") : paid(b, d)) {
+                        Tile(icon: b.isClaiming ? "hand.tap.fill" : b.kind.icon, color: b.kind.color)
+                    } end: { Amount(text: Money.text(b.total, d.trip.currency)) }
+                }.buttonStyle(RowButtonStyle())
             }
         }
     }
+    private func money(_ d: TripDetail, _ bills: [Bill]) -> String { Money.text(bills.reduce(0) { $0 + $1.total }, d.trip.currency) }
+    private func paid(_ b: Bill, _ d: TripDetail) -> String {
+        let who = payers(b, d, me)
+        guard let mine = b.shares[me], mine != 0 else { return t("\(who) paid · you are not in it", "\(who)จ่าย · คุณไม่ได้หาร", "\(who) betalte · du er ikke med") }
+        let v = Money.text(mine, d.trip.currency)
+        return t("\(who) paid · your share \(v)", "\(who)จ่าย · ส่วนของคุณ \(v)", "\(who) betalte · din del \(v)")
+    }
+
+    // MARK: Who pays whom
 
     @ViewBuilder private func settle(_ d: TripDetail) -> some View {
-        Section(t("Who pays whom", "ใครโอนให้ใคร", "Hvem betaler hvem")) {
-            if d.transfers.isEmpty { Label(t("Everything is settled", "เคลียร์ครบแล้ว", "Alt er gjort opp"), systemImage: "checkmark.circle").foregroundStyle(Theme.plus) }
-            ForEach(d.transfers) { x in
-                HStack {
-                    Text("\(d.name(x.from)) → \(d.name(x.to))")
-                    Spacer()
-                    Text(Money.text(x.amount, d.trip.currency)).monospacedDigit().fontWeight(.semibold)
-                    Button(t("Paid", "จ่ายแล้ว", "Betalt")) { act { try await $0.pay(x, trip: ref.id) } }.buttonStyle(.bordered).controlSize(.small)
+        Question(text: t("Who pays whom", "ใครต้องโอนให้ใคร", "Hvem betaler hvem"), sub: t("Few transfers, and everything is settled", "โอนไม่กี่ครั้งก็เคลียร์ครบ", "Få overføringer, og alt er gjort opp"))
+        if d.transfers.isEmpty { StatusCard(net: 0, currency: d.trip.currency, label: t("Your balance in this group", "ยอดของคุณในกลุ่มนี้", "Din saldo i gruppen")) }
+        ForEach(d.transfers) { x in
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    Avatar(member: d.member(x.from)); Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink3); Avatar(member: d.member(x.to))
+                    Text(pays(x.from, x.to, d)).font(.body.weight(.semibold)).padding(.leading, 2)
+                }.accessibilityElement(children: .combine)
+                Amount(text: Money.text(x.amount, d.trip.currency), color: x.to == me ? Theme.get : x.from == me ? Theme.owe : Theme.ink, size: 30)
+                HStack(spacing: 8) {
+                    Button { UIPasteboard.general.string = Money.plain(x.amount); problem = t("Amount copied", "คัดลอกยอดแล้ว", "Beløpet er kopiert") } label: { Label(t("Copy", "คัดลอกยอด", "Kopier"), systemImage: "doc.on.doc") }.buttonStyle(.soft)
+                    Button { act { try await $0.pay(x, trip: ref.id) } } label: { Label(t("Paid", "โอนแล้ว", "Betalt"), systemImage: "checkmark") }.buttonStyle(.main)
                 }
-            }
+                if x.from == me, let phone = d.member(x.to)?.phone, !phone.isEmpty {
+                    Button { UIPasteboard.general.string = phone; problem = t("Number copied", "คัดลอกเบอร์แล้ว", "Nummeret er kopiert") } label: { Label(phone, systemImage: "phone") }.buttonStyle(LinkButtonStyle())
+                }
+            }.card(18)
+        }
+        Heading(text: t("Everyone's balance", "ยอดของแต่ละคน", "Saldo for alle"))
+        Rows(items: d.members) { m in
+            let net = d.net[m.id] ?? 0, used = Money.text(d.spent[m.id] ?? 0, d.trip.currency)
+            Line(title: m.id == me ? t("You", "คุณ", "Du") : m.shown, sub: t("Spent \(used)", "ใช้ไป \(used)", "Brukte \(used)")) { Avatar(member: m) } end: { Amount(text: net == 0 ? "0" : signed(net, d.trip.currency), color: Theme.net(net)) }
         }
         if !d.payments.isEmpty {
-            Section(t("Payments", "รายการที่จ่ายแล้ว", "Betalinger")) {
-                ForEach(d.payments) { p in
-                    HStack { Text("\(d.name(p.fromUser)) → \(d.name(p.toUser))"); Spacer(); Text(Money.text(p.amount, d.trip.currency)).monospacedDigit() }
-                        .swipeActions { Button(t("Undo", "ยกเลิก", "Angre"), role: .destructive) { act { try await $0.deletePayment(p.id, trip: ref.id) } } }
+            Heading(text: t("Paid so far", "โอนไปแล้ว", "Betalt så langt"))
+            Rows(items: d.payments) { p in
+                Line(title: pays(p.fromUser, p.toUser, d), sub: p.createdAt.map { longDay(String($0.prefix(10))) }) { Avatar(member: d.member(p.fromUser), size: 34) } end: {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Amount(text: Money.text(p.amount, d.trip.currency))
+                        Button(t("Undo", "ยกเลิก", "Angre")) { act { try await $0.deletePayment(p.id, trip: ref.id) } }.buttonStyle(LinkButtonStyle())
+                    }
                 }
             }
         }
-        Section(t("Balance", "ยอดของแต่ละคน", "Saldo")) {
-            ForEach(d.members) { m in
-                let net = d.net[m.id] ?? 0
-                HStack { Avatar(name: m.shown); Text(m.shown); Spacer(); Text(Money.text(net, d.trip.currency)).monospacedDigit().foregroundStyle(net < 0 ? Theme.minus : net > 0 ? Theme.plus : .secondary) }
-            }
-        }
     }
+    private func pays(_ from: Int, _ to: Int, _ d: TripDetail) -> String {
+        if from == me { return t("You pay \(d.name(to))", "คุณโอนให้ \(d.name(to))", "Du betaler \(d.name(to))") }
+        let you = to == me
+        return t("\(d.name(from)) pays \(you ? "you" : d.name(to))", "\(d.name(from)) โอนให้\(you ? "คุณ" : " " + d.name(to))", "\(d.name(from)) betaler \(you ? "deg" : d.name(to))")
+    }
+
+    // MARK: Shopping
 
     @ViewBuilder private func shopping(_ d: TripDetail) -> some View {
-        Section {
-            if d.shopping.isEmpty { Text(t("Nothing to buy", "ยังไม่มีของที่ต้องซื้อ", "Ingenting å kjøpe")).foregroundStyle(.secondary) }
-            ForEach(d.shopping) { i in
-                HStack {
-                    Button { act { try await $0.tick(i.id, done: i.done == 0, trip: ref.id) } } label: { Image(systemName: i.done == 1 ? "checkmark.circle.fill" : "circle").font(.title3) }
-                        .buttonStyle(.plain).foregroundStyle(Theme.teal).accessibilityLabel(t("Bought", "ซื้อแล้ว", "Kjøpt"))
+        Question(text: t("What to buy", "ต้องซื้ออะไรบ้าง", "Hva skal kjøpes"))
+        if d.shopping.isEmpty { Empty(icon: "cart", text: t("Nothing to buy", "ยังไม่มีของที่ต้องซื้อ", "Ingenting å kjøpe")) } else {
+            Rows(items: d.shopping) { i in
+                let done = i.done == 1
+                HStack(spacing: 0) {
+                    Button { act { try await $0.tick(i.id, done: !done, trip: ref.id) } } label: { Tick(on: done).frame(width: 56, height: 56).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).accessibilityLabel(t("Bought", "ซื้อแล้ว", "Kjøpt") + ": " + i.name).accessibilityAddTraits(done ? .isSelected : [])
                     Button { sheet = .shopping(i) } label: {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(i.name).strikethrough(i.done == 1)
-                                let more = [i.qty, i.store].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-                                if !more.isEmpty { Text(more).font(.caption).foregroundStyle(.secondary) }
-                            }
-                            Spacer()
-                            if let p = i.price, p > 0 { Text(Money.text(p, d.trip.currency)).monospacedDigit() }
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                        Line(title: i.name, sub: [i.qty, i.store].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "), strike: done) {} end: {
+                            if let p = i.price, p > 0 { Amount(text: Money.text(p, d.trip.currency)) }
+                        }.padding(.leading, -26).opacity(done ? 0.55 : 1)
+                    }.buttonStyle(RowButtonStyle())
                 }
-                .swipeActions { Button(t("Delete", "ลบ", "Slett"), role: .destructive) { act { try await $0.deleteShopping(i.id, trip: ref.id) } } }
             }
         }
+        Button { sheet = .shopping(ShoppingItem()) } label: { Label(t("Add something to buy", "เพิ่มของที่ต้องซื้อ", "Legg til noe å kjøpe"), systemImage: "plus") }.buttonStyle(.ghost).padding(.top, 4)
     }
 
+    // MARK: Plan
+
     @ViewBuilder private func plans(_ d: TripDetail) -> some View {
-        Section {
-            if d.plans.isEmpty { Text(t("No plans yet", "ยังไม่มีแผน", "Ingen planer ennå")).foregroundStyle(.secondary) }
-            ForEach(d.plans) { p in
-                Button { sheet = .plan(p) } label: {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(p.title)
-                            Text([p.day, p.time ?? ""].filter { !$0.isEmpty }.joined(separator: " ")).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if let c = p.estCost, c > 0 { Text(Money.text(c, d.trip.currency)).monospacedDigit().foregroundStyle(.secondary) }
-                    }.contentShape(Rectangle())
+        Question(text: t("The plan", "แผนของเรา", "Planen"))
+        if d.plans.isEmpty { Empty(icon: "calendar", text: t("No plans yet", "ยังไม่มีแผน", "Ingen planer ennå")) }
+        let days = Dictionary(grouping: d.plans, by: \.day).sorted { $0.key < $1.key }
+        ForEach(days, id: \.key) { day, plans in
+            Text(longDay(day)).font(.display(17)).padding(.top, 8).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 8) {
+                ForEach(plans) { p in
+                    HStack(spacing: 10) {
+                        Text(p.time ?? "").font(.footnote).monospacedDigit().foregroundStyle(Theme.ink3).frame(width: 42, alignment: .trailing)
+                        Circle().strokeBorder(Theme.brand, lineWidth: 2.5).background(Theme.card, in: Circle()).frame(width: 12, height: 12)
+                        Button { sheet = .plan(p) } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(p.title).font(.body.weight(.semibold))
+                                    if let n = p.note, !n.isEmpty { Text(n).font(.subheadline).foregroundStyle(Theme.ink2) }
+                                }.multilineTextAlignment(.leading)
+                                Spacer(minLength: 4)
+                                if let c = p.estCost, c > 0 { Text(Money.text(c, d.trip.currency)).font(.subheadline).monospacedDigit().foregroundStyle(Theme.ink2) }
+                            }.foregroundStyle(Theme.ink).padding(.vertical, 2).card(14, radius: 14)
+                        }.buttonStyle(.plain)
+                    }
                 }
-                .buttonStyle(.plain)
-                .swipeActions { Button(t("Delete", "ลบ", "Slett"), role: .destructive) { act { try await $0.deletePlan(p.id, trip: ref.id) } } }
-            }
+            }.background(alignment: .leading) { Theme.line.frame(width: 2).padding(.leading, 57).padding(.vertical, 12) }
         }
+        Button { sheet = .plan(Plan(day: String(BillDraft.stamp.string(from: Date()).prefix(10)))) } label: { Label(t("Add to the plan", "เพิ่มแผน", "Legg til i planen"), systemImage: "plus") }.buttonStyle(.ghost).padding(.top, 4)
     }
 
     private func load() async {
@@ -219,9 +280,113 @@ struct GroupView: View {
     }
 }
 
+/// "Kim", "You" or "Kim + Ada".
+func payers(_ b: Bill, _ d: TripDetail, _ me: Int) -> String {
+    let ids = b.payers.count > 1 ? b.payers.keys.sorted() : [b.paidBy]
+    return ids.map { $0 == me ? t("You", "คุณ", "Du") : d.name($0) }.joined(separator: " + ")
+}
+/// "Thursday 31 December", in the language of the app.
+func longDay(_ day: String) -> String {
+    guard let date = BillDraft.stamp.date(from: "\(day)T12:00") else { return day }
+    let f = DateFormatter()
+    f.locale = Locale(identifier: Words.language == "no" ? "nb_NO" : Words.language == "th" ? "th_TH" : "en_GB")
+    f.setLocalizedDateFormatFromTemplate(Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year) ? "EEEEdMMMM" : "EEEdMMMyyyy")
+    return f.string(from: date)
+}
+
+struct Tick: View {
+    let on: Bool
+    var body: some View {
+        Circle().strokeBorder(on ? Theme.brand : Theme.ink3, lineWidth: 2).background(on ? Theme.brand : .clear, in: Circle()).frame(width: 26, height: 26)
+            .overlay { if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(Theme.brandInk) } }
+    }
+}
+
+/// A photo that belongs to a bill.
+struct BillPhoto: View {
+    let book: any Book
+    let id: Int
+    @State private var image: UIImage?
+    var body: some View {
+        Group { if let image { Image(uiImage: image).resizable().scaledToFill() } else { Theme.line2 } }
+            .task { if let data = try? await book.photo(id) { image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 600, height: 800)) } }
+    }
+}
+
+/// Everything about one bill, like a printed receipt.
+struct BillSheet: View {
+    let book: any Book
+    let detail: TripDetail
+    let me: Int
+    let bill: Bill
+    let edit: () -> Void
+    let delete: () -> Void
+    @State private var deleting = false
+    private var currency: String { detail.trip.currency }
+    var body: some View {
+        SheetPage(title: bill.title.isEmpty ? bill.kind.word : bill.title) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(longDay(String(bill.billAt.prefix(10))) + " · " + bill.billAt.suffix(5)).font(.subheadline).foregroundStyle(Theme.ink3)
+                        Amount(text: Money.text(bill.total, currency), size: 34)
+                        if let c = bill.origCurrency, let v = bill.origTotal { Text(Money.text(v, c)).font(.subheadline).foregroundStyle(Theme.ink3) }
+                        Text(t("\(payers(bill, detail, me)) paid", "\(payers(bill, detail, me))จ่าย", "\(payers(bill, detail, me)) betalte")).foregroundStyle(Theme.ink2)
+                    }
+                    Spacer()
+                    Tile(icon: bill.kind.icon, color: bill.kind.color)
+                }.padding(.bottom, 10)
+                if bill.items.count > 1 { ForEach(bill.items) { ReceiptLine(name: $0.name, price: Money.text($0.price, currency), minus: $0.price < 0) } }
+                if let n = bill.note, !n.isEmpty { Text(n).font(.subheadline).foregroundStyle(Theme.ink2).padding(.top, 10) }
+            }.card(18)
+            Heading(text: t("Each pays", "แต่ละคนจ่าย", "Hver betaler"))
+            Rows(items: detail.members.filter { (bill.shares[$0.id] ?? 0) != 0 }) { m in
+                Line(title: m.id == me ? t("You", "คุณ", "Du") : m.shown) { Avatar(member: m, size: 34) } end: { Amount(text: Money.text(bill.shares[m.id] ?? 0, currency)) }
+            }
+            if !bill.photos.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) { ForEach(bill.photos, id: \.self) { BillPhoto(book: book, id: $0).frame(width: 150, height: 200).clipShape(RoundedRectangle(cornerRadius: 14)) } }
+                }.padding(.top, 6)
+            }
+        } bottom: {
+            HStack(spacing: 10) {
+                Button { deleting = true } label: { Label(t("Delete", "ลบ", "Slett"), systemImage: "trash") }.buttonStyle(.danger)
+                Button(action: edit) { Label(t("Edit", "แก้ไข", "Rediger"), systemImage: "pencil") }.buttonStyle(.main)
+            }
+        }
+        .sheet(isPresented: $deleting) { DeleteBill(delete: delete) }
+    }
+}
+private struct DeleteBill: View {
+    let delete: () -> Void
+    var body: some View {
+        ConfirmSheet(title: t("Delete the bill?", "ลบบิลนี้?", "Slette regningen?"), text: t("Everyone's balance changes. The photos are deleted too.", "ยอดของทุกคนจะเปลี่ยน และรูปจะถูกลบด้วย", "Saldoen til alle endres. Bildene slettes også."),
+                     button: t("Delete bill", "ลบบิล", "Slett regningen"), action: delete)
+    }
+}
+/// Typewriter text and a dashed line, as on paper.
+struct ReceiptLine: View {
+    let name: String
+    let price: String
+    var minus = false
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(name).font(.system(.footnote, design: .monospaced).weight(.medium))
+            Spacer(minLength: 0)
+            Text(price).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(minus ? Theme.get : Theme.ink)
+        }.padding(.vertical, 10).overlay(alignment: .top) { Dashes() }
+    }
+}
+struct Dashes: View {
+    var body: some View {
+        GeometryReader { g in
+            Path { $0.move(to: .zero); $0.addLine(to: CGPoint(x: g.size.width, y: 0)) }.stroke(Theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+        }.frame(height: 1)
+    }
+}
+
 struct PeopleView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let ref: GroupRef
     let detail: TripDetail
     let me: Int
@@ -229,32 +394,32 @@ struct PeopleView: View {
     @State private var members: [Member] = []
     @State private var name = ""
     @State private var problem: String?
+    private var clean: String { name.trimmingCharacters(in: .whitespaces) }
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(members) { m in
-                        HStack { Avatar(name: m.shown); Text(m.name); if m.id == me { Text(t("(you)", "(คุณ)", "(deg)")).foregroundStyle(.secondary) } }
-                            .swipeActions { if m.id != me { Button(t("Remove", "เอาออก", "Fjern"), role: .destructive) { change { try await $0.removeMember(m.id, trip: ref.id) } } } }
+        SheetPage(title: t("People", "คนในกลุ่ม", "Personer")) {
+            Rows(items: members) { m in
+                Line(title: m.name, sub: m.id == me ? t("That's you", "คุณเอง", "Det er deg") : nil) { Avatar(member: m) } end: {
+                    if m.id != me {
+                        Button { change { try await $0.removeMember(m.id, trip: ref.id) } } label: { Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink2).frame(width: 36, height: 36).background(Theme.line2, in: Circle()).frame(width: 44, height: 44) }
+                            .buttonStyle(.plain).accessibilityLabel(t("Remove \(m.shown)", "เอา \(m.shown) ออก", "Fjern \(m.shown)"))
                     }
-                    if ref.place == .phone {
-                        HStack {
-                            TextField(t("Add person", "เพิ่มคน", "Legg til person"), text: $name)
-                            Button(t("Add", "เพิ่ม", "Legg til")) {
-                                let n = name.trimmingCharacters(in: .whitespaces)
-                                name = ""
-                                change { _ in try await model.phone?.add(member: n, trip: ref.id) }
-                            }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                        }
-                    }
-                } footer: { if ref.place == .server { Text(t("Invite people with the link in the group's menu.", "ชวนเพื่อนด้วยลิงก์ในเมนูของกลุ่ม", "Inviter med lenken i gruppens meny.")) } }
+                }
             }
-            .paper()
-            .navigationTitle(t("People", "คนในกลุ่ม", "Personer")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("Done", "เสร็จ", "Ferdig")) { dismiss() } } }
-            .problem($problem)
-            .onAppear { members = detail.members }
+            if ref.place == .phone {
+                HStack(spacing: 10) {
+                    TextField(t("Add person", "เพิ่มคน", "Legg til person"), text: $name).input().onSubmit(add)
+                    Button(t("Add", "เพิ่ม", "Legg til"), action: add).buttonStyle(Press(wide: false)).disabled(clean.isEmpty)
+                }.padding(.top, 4)
+            } else { Note(text: t("Invite people with the link in the group's menu.", "ชวนเพื่อนด้วยลิงก์ในเมนูของกลุ่ม", "Inviter med lenken i gruppens meny."), icon: "link", info: true) }
         }
+        .problem($problem)
+        .onAppear { members = detail.members }
+    }
+    private func add() {
+        let n = clean
+        guard !n.isEmpty else { return }
+        name = ""
+        change { _ in try await model.phone?.add(member: n, trip: ref.id) }
     }
     private func change(_ what: @escaping (any Book) async throws -> Void) {
         guard let book = model.book(ref.place) else { return }
@@ -273,31 +438,29 @@ struct PickItems: View {
     let saved: () -> Void
     @State private var problem: String?
     var body: some View {
-        NavigationStack {
-            List {
-                Section(t("Tap what you had", "แตะรายการที่คุณกิน/ใช้", "Trykk på det du hadde")) {
-                    ForEach(bill.items) { i in
-                        let on = i.shares.contains(me)
-                        Button { run { try await server.claim(i.id, on: !on) } } label: {
-                            HStack {
-                                Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(Theme.teal)
-                                Text(i.name)
-                                Spacer()
-                                if !i.shares.isEmpty { Label("\(i.shares.count)", systemImage: "person").font(.caption).foregroundStyle(.secondary) }
-                                Text(Money.text(i.price, currency)).monospacedDigit()
-                            }.contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                    }
-                }
-                if bill.createdBy == me || bill.paidBy == me {
-                    Button(t("Everyone has picked", "ทุกคนเลือกครบแล้ว", "Alle har valgt")) { run(close: true) { try await server.finishClaiming(bill.id) } }
-                }
+        SheetPage(title: bill.title) {
+            Question(text: t("What did you have?", "คุณกินหรือใช้อะไรบ้าง", "Hva hadde du?"), sub: t("Tap your items. Tap again to let go.", "แตะรายการของคุณ แตะซ้ำเพื่อยกเลิก", "Trykk på varene dine. Trykk igjen for å angre."))
+            ForEach(bill.items) { i in
+                let on = i.shares.contains(me)
+                Button { run { try await server.claim(i.id, on: !on) } } label: {
+                    HStack(spacing: 12) {
+                        Tick(on: on)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(i.name).font(.system(.subheadline, design: .monospaced).weight(.medium)).multilineTextAlignment(.leading)
+                            if !i.shares.isEmpty { Text(t("\(i.shares.count) sharing", "หาร \(i.shares.count) คน", "\(i.shares.count) deler")).font(.footnote).foregroundStyle(Theme.ink3) }
+                        }
+                        Spacer(minLength: 4)
+                        Amount(text: Money.text(i.price, currency))
+                    }.foregroundStyle(Theme.ink).card(14, radius: 14).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(on ? Theme.brand : .clear, lineWidth: 2))
+                }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
             }
-            .paper()
-            .navigationTitle(bill.title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("Done", "เสร็จ", "Ferdig")) { dismiss() } } }
-            .problem($problem)
+        } bottom: {
+            if bill.createdBy == me || bill.paidBy == me {
+                Button(t("Everyone has picked", "ทุกคนเลือกครบแล้ว", "Alle har valgt")) { run(close: true) { try await server.finishClaiming(bill.id) } }.buttonStyle(.ghost)
+            }
+            Button(t("Done", "เสร็จ", "Ferdig")) { dismiss() }.buttonStyle(.main)
         }
+        .problem($problem)
     }
     private func run(close: Bool = false, _ what: @escaping () async throws -> Void) {
         Task {
@@ -312,51 +475,59 @@ struct PickItems: View {
 }
 
 struct ShoppingEditor: View {
-    @Environment(\.dismiss) private var dismiss
     @State var item: ShoppingItem
     let save: (ShoppingItem) -> Void
+    let delete: () -> Void
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField(t("What to buy", "ซื้ออะไร", "Hva skal kjøpes"), text: $item.name)
-                TextField(t("How many", "จำนวน", "Antall"), text: text(\.qty))
-                TextField(t("Shop", "ร้าน", "Butikk"), text: text(\.store))
-                LabeledContent(t("Price", "ราคา", "Pris")) { AmountField(title: "0", value: $item.price) }
+        SheetPage(title: item.id == 0 ? t("Something to buy", "ของที่ต้องซื้อ", "Noe å kjøpe") : t("Edit", "แก้ไข", "Rediger")) {
+            Labeled(label: t("What to buy", "ซื้ออะไร", "Hva skal kjøpes")) { TextField(t("Coffee", "กาแฟ", "Kaffe"), text: $item.name).input() }
+            HStack(alignment: .top, spacing: 10) {
+                Labeled(label: t("How many", "จำนวน", "Antall")) { TextField("1", text: text(\.qty)).input() }
+                Labeled(label: t("Price", "ราคา", "Pris")) { AmountField(title: "0", value: $item.price).input() }
             }
-            .paper()
-            .toolbar { SaveBar(disabled: item.name.trimmingCharacters(in: .whitespaces).isEmpty) { save(item) } }
-        }.presentationDetents([.medium, .large])
+            Labeled(label: t("Shop", "ร้าน", "Butikk")) { TextField("", text: text(\.store)).input() }
+        } bottom: { SaveButtons(isNew: item.id == 0, disabled: item.name.trimmingCharacters(in: .whitespaces).isEmpty, save: { save(item) }, delete: delete) }
+        .presentationDetents([.medium, .large])
     }
     private func text(_ k: WritableKeyPath<ShoppingItem, String?>) -> Binding<String> { Binding(get: { item[keyPath: k] ?? "" }, set: { item[keyPath: k] = $0 }) }
 }
 
 struct PlanEditor: View {
-    @Environment(\.dismiss) private var dismiss
     @State var plan: Plan
     let save: (Plan) -> Void
+    let delete: () -> Void
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField(t("What", "ทำอะไร", "Hva"), text: $plan.title)
-                DatePicker(t("When", "เมื่อไหร่", "Når"), selection: Binding(
+        SheetPage(title: plan.id == 0 ? t("New plan", "แผนใหม่", "Ny plan") : t("Edit", "แก้ไข", "Rediger")) {
+            Labeled(label: t("What", "ทำอะไร", "Hva")) { TextField(t("Dinner by the harbour", "กินข้าวริมน้ำ", "Middag på brygga"), text: $plan.title).input() }
+            Labeled(label: t("When", "เมื่อไหร่", "Når")) {
+                DateField(date: Binding(
                     get: { BillDraft.stamp.date(from: "\(plan.day)T\(plan.time.flatMap { $0.isEmpty ? nil : $0 } ?? "12:00")") ?? Date() },
                     set: { let s = BillDraft.stamp.string(from: $0); plan.day = String(s.prefix(10)); plan.time = String(s.suffix(5)) }))
-                LabeledContent(t("Expected cost", "งบประมาณ", "Forventet pris")) { AmountField(title: "0", value: $plan.estCost) }
-                TextField(t("Note", "โน้ต", "Notat"), text: Binding(get: { plan.note ?? "" }, set: { plan.note = $0 }), axis: .vertical)
             }
-            .paper()
-            .toolbar { SaveBar(disabled: plan.title.trimmingCharacters(in: .whitespaces).isEmpty) { save(plan) } }
-        }.presentationDetents([.medium, .large])
+            Labeled(label: t("Expected cost", "งบประมาณ", "Forventet pris")) { AmountField(title: "0", value: $plan.estCost).input() }
+            Labeled(label: t("Note", "โน้ต", "Notat")) { TextField("", text: Binding(get: { plan.note ?? "" }, set: { plan.note = $0 }), axis: .vertical).input() }
+        } bottom: { SaveButtons(isNew: plan.id == 0, disabled: plan.title.trimmingCharacters(in: .whitespaces).isEmpty, save: { save(plan) }, delete: delete) }
+        .presentationDetents([.medium, .large])
     }
 }
 
-/// Cancel and Save on top of a small sheet.
-struct SaveBar: ToolbarContent {
+struct DateField: View {
+    @Binding var date: Date
+    var body: some View {
+        HStack { Image(systemName: "calendar").foregroundStyle(Theme.ink3); Spacer(); DatePicker("", selection: $date).labelsHidden().tint(Theme.brand) }.input()
+    }
+}
+
+struct SaveButtons: View {
     @Environment(\.dismiss) private var dismiss
+    let isNew: Bool
     let disabled: Bool
     let save: () -> Void
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) { Button(t("Cancel", "ยกเลิก", "Avbryt")) { dismiss() } }
-        ToolbarItem(placement: .confirmationAction) { Button(t("Save", "บันทึก", "Lagre")) { save(); dismiss() }.disabled(disabled) }
+    let delete: () -> Void
+    var body: some View {
+        HStack(spacing: 10) {
+            if !isNew { Button { delete(); dismiss() } label: { Label(t("Delete", "ลบ", "Slett"), systemImage: "trash") }.buttonStyle(.danger) }
+            Button(t("Save", "บันทึก", "Lagre")) { save(); dismiss() }.buttonStyle(.main).disabled(disabled)
+        }
     }
 }

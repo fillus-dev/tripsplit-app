@@ -14,9 +14,25 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  test:
+    name: Test the core, with Apple's text recognition
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: swift test --package-path ios/Core
+  pictures:
     runs-on: macos-26
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Several Macs at the same time, because every picture takes a while.
+        include:
+          - {name: light, device: iPhone, look: light, language: en, screens: empty groups bills settle shopping plan bill more}
+          - {name: steps, device: iPhone, look: light, language: en, screens: photo check split new settings paywall}
+          - {name: dark, device: iPhone, look: dark, language: th, screens: empty groups bills settle bill photo check split settings}
+          - {name: ipad, device: iPad, look: light, language: nb, screens: groups bills settle split bill}
     defaults:
       run:
         working-directory: ios
@@ -28,31 +44,44 @@ jobs:
           set -o pipefail; xcodebuild build -project FillSplit.xcodeproj -scheme FillSplit -derivedDataPath build/dd
           -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
           | grep -E "error:|warning: .*App/|BUILD" || exit 1
-      - name: Start the app on an iPhone and take pictures
+      - name: Start the app and take pictures
+        env:
+          DEVICE: ${{ matrix.device }}
+          LOOK: ${{ matrix.look }}
+          LANGUAGE: ${{ matrix.language }}
+          SCREENS: ${{ matrix.screens }}
         run: |
-          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          id=$(xcrun simctl list devices available -j | jq -r --arg d "$DEVICE" '[.devices[][] | select(.name | startswith($d))][0].udid')
           xcrun simctl bootstatus "$id" -b
+          xcrun simctl ui "$id" appearance "$LOOK"
           xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 || true
           xcrun simctl install "$id" build/dd/Build/Products/Debug-iphonesimulator/FillSplit.app
-          for screen in empty groups bills settle bill paywall; do
+          mkdir -p build/screens
+          for screen in $SCREENS; do
             xcrun simctl terminate "$id" no.fillus.fillsplit 2>/dev/null || true
             if [ $screen = empty ]; then unset SIMCTL_CHILD_DEMO; else export SIMCTL_CHILD_DEMO=$screen; fi
-            xcrun simctl launch "$id" no.fillus.fillsplit
-            sleep 7
+            xcrun simctl launch "$id" no.fillus.fillsplit -AppleLanguages "($LANGUAGE)"
+            sleep 6
             xcrun simctl spawn "$id" launchctl list | grep no.fillus.fillsplit  # fails if the app has crashed
-            xcrun simctl io "$id" screenshot "build/$screen.png"
-            sips -s format jpeg -s formatOptions 50 -Z 900 "build/$screen.png" --out "build/$screen.jpg" >/dev/null
-            echo "PICTURE $screen $(base64 -i "build/$screen.jpg" | tr -d '\n')"
+            xcrun simctl io "$id" screenshot "build/screens/$screen.png"
           done
-      - name: Test the core, with Apple's text recognition
-        if: always()
-        run: swift test --package-path Core
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
-          name: screens
-          path: ios/build/*.png
+          name: screens-${{ matrix.name }}
+          path: ios/build/screens/*.png
           retention-days: 7
+  release:
+    # Checks that the app can be archived. Only sends it to Apple when the tests and the pictures went well.
+    needs: [test, pictures]
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: brew install xcodegen && xcodegen
       - name: Archive for a real iPhone
         # Not signed here: that would make a new development certificate on every new Mac, and Apple allows only a few.
         # The upload signs with Apple's cloud certificate.

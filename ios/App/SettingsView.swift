@@ -14,14 +14,16 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         SubscriptionStoreView(productIDs: [Membership.monthly]) {
-            VStack(spacing: 12) {
-                Image(systemName: "doc.viewfinder").font(.system(size: 52)).foregroundStyle(Theme.teal)
-                Text(t("Read unlimited receipts", "อ่านใบเสร็จไม่จำกัด", "Les ubegrenset med kvitteringer")).font(.title.bold()).multilineTextAlignment(.center)
+            VStack(spacing: 14) {
+                Tile(icon: "doc.viewfinder", color: Theme.brand, size: 84)
+                Text(t("Read unlimited receipts", "อ่านใบเสร็จไม่จำกัด", "Les ubegrenset med kvitteringer")).font(.display(30)).multilineTextAlignment(.center)
                 Text(t("Without a subscription you get \(ScanAllowance.free) readings a month. Everything else in the app stays free.",
                        "ถ้าไม่สมัคร อ่านได้เดือนละ \(ScanAllowance.free) ครั้ง ส่วนอื่นของแอปใช้ฟรีเหมือนเดิม",
-                       "Uten abonnement får du \(ScanAllowance.free) lesinger i måneden. Alt annet i appen er gratis.")).multilineTextAlignment(.center).foregroundStyle(.secondary)
-            }.padding()
+                       "Uten abonnement får du \(ScanAllowance.free) lesinger i måneden. Alt annet i appen er gratis.")).multilineTextAlignment(.center).foregroundStyle(Theme.ink2)
+            }.padding(24).foregroundStyle(Theme.ink).containerBackground(Theme.bg, for: .subscriptionStoreFullHeight)
         }
+        .tint(Theme.brand)
+        .presentationCornerRadius(26)
         .storeButton(.visible, for: .restorePurchases, .cancellation)
         .subscriptionStorePolicyDestination(url: Links.privacy, for: .privacyPolicy)
         .subscriptionStorePolicyDestination(url: Links.terms, for: .termsOfService)
@@ -33,52 +35,62 @@ struct PaywallView: View {
 }
 
 struct SettingsView: View {
+    enum Sheet: String, Identifiable { case paywall, login, delete; var id: String { rawValue } }
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var paywall = false
     @State private var manage = false
-    @State private var login = false
-    @State private var deleting = false
+    @State private var sheet: Sheet?
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    if model.membership.unlimited {
-                        Label(t("Unlimited", "ไม่จำกัด", "Ubegrenset"), systemImage: "checkmark.seal")
-                        Button(t("Manage subscription", "จัดการสมาชิก", "Administrer abonnement")) { manage = true }
-                    } else {
-                        LabeledContent(t("Free this month", "ฟรีเดือนนี้", "Gratis denne måneden"), value: "\(model.membership.allowance.left())/\(ScanAllowance.free)")
-                        Button(t("Get unlimited", "สมัครแบบไม่จำกัด", "Få ubegrenset")) { paywall = true }
-                    }
-                } header: { Text(t("Reading receipts", "อ่านใบเสร็จ", "Lese kvitteringer")) }
-                footer: {
-                    if !ReceiptReader.hasModel {
-                        Text(t("Works on every iPhone. With Apple Intelligence turned on, difficult receipts are read better.", "ใช้ได้กับ iPhone ทุกเครื่อง ถ้าเปิด Apple Intelligence จะอ่านใบเสร็จยาก ๆ ได้ดีขึ้น", "Virker på alle iPhone-er. Med Apple Intelligence slått på leses vanskelige kvitteringer bedre."))
+        SheetPage(title: t("Settings", "ตั้งค่า", "Innstillinger")) {
+            readings
+            Heading(text: t("Share with friends", "แชร์กับเพื่อน", "Del med venner"))
+            VStack(spacing: 0) {
+                if let s = model.server {
+                    Line(title: s.address.host() ?? "", sub: t("Connected", "เชื่อมต่อแล้ว", "Tilkoblet")) { Tile(icon: "checkmark", color: Theme.get) } end: {}
+                    Theme.line2.frame(height: 1)
+                    Button { Task { await model.logOut() } } label: { Line(title: t("Log out", "ออกจากระบบ", "Logg ut")) { Tile(icon: "rectangle.portrait.and.arrow.right") } end: { Chevron() } }
+                    Theme.line2.frame(height: 1)
+                    Button { sheet = .delete } label: { Line(title: t("Delete account", "ลบบัญชี", "Slett konto")) { Tile(icon: "trash", color: Theme.owe) } end: { Chevron() } }
+                } else {
+                    Button { sheet = .login } label: {
+                        Line(title: t("Connect to a server", "ต่อเซิร์ฟเวอร์", "Koble til en server"), sub: t("Optional. Then you all see the same bills.", "ไม่บังคับ ต่อแล้วทุกคนเห็นบิลเดียวกัน", "Valgfritt. Da ser alle de samme regningene.")) { Tile(icon: "link") } end: { Chevron() }
                     }
                 }
-                Section {
-                    if let s = model.server {
-                        LabeledContent(t("Server", "เซิร์ฟเวอร์", "Server"), value: s.address.host() ?? "")
-                        Button(t("Log out", "ออกจากระบบ", "Logg ut")) { Task { await model.logOut() } }
-                        Button(t("Delete account…", "ลบบัญชี…", "Slett konto…"), role: .destructive) { deleting = true }
-                    } else {
-                        Button(t("Connect to a server", "ต่อเซิร์ฟเวอร์", "Koble til en server")) { login = true }
-                    }
-                } header: { Text(t("Share with friends", "แชร์กับเพื่อน", "Del med venner")) }
-                footer: { Text(t("Optional. Someone in your group runs a TripSplit server, and you all see the same bills.", "ไม่บังคับ ให้ใครสักคนในกลุ่มเปิดเซิร์ฟเวอร์ TripSplit แล้วทุกคนจะเห็นบิลเดียวกัน", "Valgfritt. En i gruppen kjører en TripSplit-server, og alle ser de samme regningene.")) }
-                Section {
-                    Link(t("Source code", "ซอร์สโค้ด", "Kildekode"), destination: Links.source)
-                    Link(t("Privacy", "ความเป็นส่วนตัว", "Personvern"), destination: Links.privacy)
-                } footer: { Text(t("Receipts are read on this phone. © 2026 Fill us", "ใบเสร็จอ่านในเครื่องนี้ © 2026 Fill us", "Kvitteringer leses på denne telefonen. © 2026 Fill us")) }
-            }
-            .paper()
-            .navigationTitle(t("Settings", "ตั้งค่า", "Innstillinger")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("Done", "เสร็จ", "Ferdig")) { dismiss() } } }
-            .sheet(isPresented: $paywall) { PaywallView() }
-            .sheet(isPresented: $login) { LoginView() }
-            .sheet(isPresented: $deleting) { DeleteAccountView() }
-            .manageSubscriptionsSheet(isPresented: $manage)
+            }.buttonStyle(RowButtonStyle()).card()
+            Heading(text: t("About", "เกี่ยวกับแอป", "Om appen"))
+            VStack(spacing: 0) {
+                Link(destination: Links.source) { Line(title: t("Source code", "ซอร์สโค้ด", "Kildekode"), sub: t("FillSplit is open source", "FillSplit เป็น open source", "FillSplit er åpen kildekode")) { Tile(icon: "chevron.left.forwardslash.chevron.right") } end: { Chevron() } }
+                Theme.line2.frame(height: 1)
+                Link(destination: Links.privacy) { Line(title: t("Privacy", "ความเป็นส่วนตัว", "Personvern"), sub: t("Receipts are read on this phone", "ใบเสร็จอ่านในเครื่องนี้", "Kvitteringer leses på denne telefonen")) { Tile(icon: "lock.fill") } end: { Chevron() } }
+            }.buttonStyle(RowButtonStyle()).card()
+            Text("© 2026 Fill us").font(.footnote).foregroundStyle(Theme.ink3).frame(maxWidth: .infinity).padding(.top, 8)
         }
+        .sheet(item: $sheet) { s in
+            switch s {
+            case .paywall: PaywallView()
+            case .login: LoginView()
+            case .delete: DeleteAccountView()
+            }
+        }
+        .manageSubscriptionsSheet(isPresented: $manage)
+    }
+
+    private var readings: some View {
+        let m = model.membership, left = m.allowance.left()
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(t("Reading receipts", "อ่านใบเสร็จ", "Lese kvitteringer")).font(.subheadline).foregroundStyle(Theme.ink2)
+            if m.unlimited {
+                Text(t("Unlimited", "ไม่จำกัด", "Ubegrenset")).font(.display(30)).foregroundStyle(Theme.brand)
+                Button(t("Manage subscription", "จัดการสมาชิก", "Administrer abonnement")) { manage = true }.buttonStyle(.ghost)
+            } else {
+                Text(t("\(left) of \(ScanAllowance.free) free left", "ฟรีอีก \(left) จาก \(ScanAllowance.free) ครั้ง", "\(left) av \(ScanAllowance.free) gratis igjen")).font(.display(28))
+                HStack(spacing: 6) { ForEach(0..<ScanAllowance.free, id: \.self) { Capsule().fill($0 < left ? Theme.brand : Theme.line).frame(height: 7) } }.accessibilityHidden(true)
+                Text(t("New ones every month", "ได้ใหม่ทุกเดือน", "Nye hver måned")).font(.subheadline).foregroundStyle(Theme.ink2)
+                Button(t("Get unlimited", "สมัครแบบไม่จำกัด", "Få ubegrenset")) { sheet = .paywall }.buttonStyle(.main).padding(.top, 4)
+            }
+            if !ReceiptReader.hasModel {
+                Text(t("Works on every iPhone. With Apple Intelligence turned on, difficult receipts are read better.", "ใช้ได้กับ iPhone ทุกเครื่อง ถ้าเปิด Apple Intelligence จะอ่านใบเสร็จยาก ๆ ได้ดีขึ้น", "Virker på alle iPhone-er. Med Apple Intelligence slått på leses vanskelige kvitteringer bedre.")).font(.footnote).foregroundStyle(Theme.ink3)
+            }
+        }.card(20, radius: 24)
     }
 }
 
@@ -93,25 +105,19 @@ struct LoginView: View {
     @State private var busy = false
     @State private var problem: String?
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("trips.example.com", text: $address).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                } header: { Text(t("Server address or invitation link", "ที่อยู่เซิร์ฟเวอร์หรือลิงก์เชิญ", "Serveradresse eller invitasjonslenke")) }
-                Section {
-                    Picker("", selection: $new) { Text(t("Log in", "เข้าสู่ระบบ", "Logg inn")).tag(false); Text(t("New account", "สมัครใหม่", "Ny konto")).tag(true) }.pickerStyle(.segmented)
-                    if new { TextField(t("Name", "ชื่อ", "Navn"), text: $name).textContentType(.name) }
-                    TextField(t("Phone number", "เบอร์โทร", "Telefonnummer"), text: $phone).keyboardType(.phonePad).textContentType(.telephoneNumber)
-                    SecureField(t("6-digit PIN", "PIN 6 หลัก", "6-sifret PIN"), text: $pin).keyboardType(.numberPad)
-                }
-                Button(new ? t("Make account", "สมัคร", "Opprett konto") : t("Log in", "เข้าสู่ระบบ", "Logg inn")) { go() }
-                    .disabled(busy || pin.count != 6 || phone.isEmpty || (new && name.isEmpty))
+        SheetPage(title: t("Connect to a server", "ต่อเซิร์ฟเวอร์", "Koble til en server")) {
+            Labeled(label: t("Server address or invitation link", "ที่อยู่เซิร์ฟเวอร์หรือลิงก์เชิญ", "Serveradresse eller invitasjonslenke")) {
+                TextField("trips.example.com", text: $address).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().input()
             }
-            .paper()
-            .navigationTitle(t("Connect to a server", "ต่อเซิร์ฟเวอร์", "Koble til en server")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Cancel", "ยกเลิก", "Avbryt")) { dismiss() } } }
-            .problem($problem)
+            Segments(options: [(false, t("Log in", "เข้าสู่ระบบ", "Logg inn")), (true, t("New account", "สมัครใหม่", "Ny konto"))], chosen: $new).padding(.vertical, 6)
+            if new { Labeled(label: t("Name", "ชื่อ", "Navn")) { TextField("", text: $name).textContentType(.name).input() } }
+            Labeled(label: t("Phone number", "เบอร์โทร", "Telefonnummer")) { TextField("", text: $phone).keyboardType(.phonePad).textContentType(.telephoneNumber).input() }
+            Labeled(label: t("6-digit PIN", "PIN 6 หลัก", "6-sifret PIN")) { SecureField("", text: $pin).keyboardType(.numberPad).input() }
+        } bottom: {
+            Button(new ? t("Make account", "สมัคร", "Opprett konto") : t("Log in", "เข้าสู่ระบบ", "Logg inn")) { go() }
+                .buttonStyle(.main).disabled(busy || pin.count != 6 || phone.isEmpty || (new && name.isEmpty))
         }
+        .problem($problem)
     }
     private func go() {
         guard let (url, invite) = ServerBook.parse(address) else {
@@ -143,25 +149,29 @@ struct DeleteAccountView: View {
     @State private var ready = false
     @State private var problem: String?
     var body: some View {
-        NavigationStack {
-            Form {
-                if !blocking.isEmpty {
-                    Section(t("You still share bills in", "คุณยังมีบิลร่วมกับคนอื่นใน", "Du deler fortsatt regninger i")) { ForEach(blocking, id: \.self) { Text($0) } }
-                } else if ready {
-                    if !gone.isEmpty { Section(t("These groups are deleted too", "กลุ่มเหล่านี้จะถูกลบด้วย", "Disse gruppene slettes også")) { ForEach(gone, id: \.self) { Text($0) } } }
-                    Section {
-                        SecureField(t("6-digit PIN", "PIN 6 หลัก", "6-sifret PIN"), text: $pin).keyboardType(.numberPad)
-                        Button(t("Delete my account", "ลบบัญชีของฉัน", "Slett kontoen min"), role: .destructive) {
-                            Task { do { try await model.server?.deleteAccount(pin: pin); model.use(nil); dismiss() } catch { problem = words(error) } }
-                        }.disabled(pin.count != 6)
-                    } footer: { Text(t("This cannot be undone. Groups on this phone stay.", "ย้อนกลับไม่ได้ กลุ่มในเครื่องนี้ยังอยู่", "Dette kan ikke angres. Grupper på denne telefonen blir værende.")) }
-                } else { ProgressView() }
+        SheetPage(title: t("Delete account", "ลบบัญชี", "Slett konto")) {
+            if !blocking.isEmpty {
+                Text(t("You still share bills in", "คุณยังมีบิลร่วมกับคนอื่นใน", "Du deler fortsatt regninger i")).foregroundStyle(Theme.ink2)
+                names(blocking)
+            } else if ready {
+                if !gone.isEmpty {
+                    Text(t("These groups are deleted too", "กลุ่มเหล่านี้จะถูกลบด้วย", "Disse gruppene slettes også")).foregroundStyle(Theme.ink2)
+                    names(gone)
+                }
+                Labeled(label: t("6-digit PIN", "PIN 6 หลัก", "6-sifret PIN")) { SecureField("", text: $pin).keyboardType(.numberPad).input() }
+                Note(text: t("This cannot be undone. Groups on this phone stay.", "ย้อนกลับไม่ได้ กลุ่มในเครื่องนี้ยังอยู่", "Dette kan ikke angres. Grupper på denne telefonen blir værende."))
+            } else { Spinner().frame(maxWidth: .infinity).padding(40) }
+        } bottom: {
+            if ready && blocking.isEmpty {
+                Button(t("Delete my account", "ลบบัญชีของฉัน", "Slett kontoen min")) {
+                    Task { do { try await model.server?.deleteAccount(pin: pin); model.use(nil); dismiss() } catch { problem = words(error) } }
+                }.buttonStyle(.danger).disabled(pin.count != 6)
             }
-            .paper()
-            .navigationTitle(t("Delete account", "ลบบัญชี", "Slett konto")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Cancel", "ยกเลิก", "Avbryt")) { dismiss() } } }
-            .problem($problem)
-            .task { do { if let a = try await model.server?.beforeDeleting() { gone = a.gone; blocking = a.blocking }; ready = true } catch { problem = words(error) } }
         }
+        .problem($problem)
+        .task { do { if let a = try await model.server?.beforeDeleting() { gone = a.gone; blocking = a.blocking }; ready = true } catch { problem = words(error) } }
+    }
+    private func names(_ all: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 8) { ForEach(all, id: \.self) { Text($0).fontWeight(.semibold) } }.card(16)
     }
 }
