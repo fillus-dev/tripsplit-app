@@ -80,7 +80,7 @@ jobs:
             xcrun simctl terminate "$id" no.fillus.fillsplit 2>/dev/null || true
             if [ $screen = empty ]; then unset SIMCTL_CHILD_DEMO; else export SIMCTL_CHILD_DEMO=$screen; fi
             xcrun simctl launch "$id" no.fillus.fillsplit -AppleLanguages "($language)"
-            if [ $screen = scan ]; then sleep 20; else sleep 6; fi
+            case $screen in scan|receipt) sleep 20;; *) sleep 6;; esac
             xcrun simctl spawn "$id" launchctl list | grep no.fillus.fillsplit  # fails if the app has crashed
             xcrun simctl io "$id" screenshot "build/screens/$language-$screen.png"
           done; done
