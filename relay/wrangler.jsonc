@@ -15,5 +15,5 @@
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": false },
   // Secrets, set with "wrangler secret put": APNS_KEY (the .p8 file) and APNS_KEY_ID. Without them only the web gets notifications.
-  "vars": { "BUNDLE_ID": "no.fillus.fillsplit", "APPLE_TEAM_ID": "", "CONTACT": "mailto:post@fillus.no" }
+  "vars": { "BUNDLE_ID": "no.fillus.fillsplit", "APPLE_TEAM_ID": "X37C7BSXC5", "CONTACT": "mailto:post@fillus.no" }
 }
