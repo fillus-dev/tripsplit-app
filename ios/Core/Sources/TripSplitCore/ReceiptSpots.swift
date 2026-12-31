@@ -24,6 +24,14 @@ struct ReceiptRow: Sendable {
     var parts: [Part]
     var spot: ReceiptSpot
     var text: String { parts.map(\.text).joined(separator: "  ") }
+
+    static func rows(_ pieces: [ReceiptLayout.Piece]) -> [ReceiptRow] {
+        ReceiptLayout.rows(pieces).compactMap { row in
+            let spots = row.compactMap(\.spot)
+            guard let one = spots.first else { return nil }
+            return ReceiptRow(parts: row.map { .init(text: $0.text, others: $0.others, faint: $0.trust < 0.5) }, spot: spots.reduce(one) { $0.with($1) })
+        }
+    }
 }
 
 extension ScannedReceipt {
@@ -35,7 +43,9 @@ extension ScannedReceipt {
         for item in items {
             let name = Self.words(item.name)
             var best: (rows: ClosedRange<Int>, score: Double)?
-            for r in rows.indices.dropFirst(from) where amounts[r].contains(abs(item.price)) {
+            let exact = rows.indices.dropFirst(from).filter { amounts[$0].contains(abs(item.price)) }
+            // A corrected price is not on the photo as such: "58,97" for 59,97.
+            for r in exact.isEmpty ? rows.indices.dropFirst(from).filter({ amounts[$0].contains { Self.lookAlike($0, abs(item.price)) } }) : exact {
                 // The name can start some lines above the price, but not before the price of the item above.
                 var missing = name.subtracting(words[r]), top = r
                 for k in stride(from: r - 1, through: max(from, r - 3), by: -1) where !missing.isDisjoint(with: words[k]) && rows[k].spot.photo == rows[r].spot.photo {

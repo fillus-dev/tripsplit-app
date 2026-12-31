@@ -168,5 +168,25 @@
   "name": "one rate of vat was not read",
   "hint": "NOK",
   "text": "VAREHUSET\nTidspunkt:  28 12 2026 15:38:07\nVARE  MVA%  SUM\nSJOKOLADE M/ NØTT\n2 stk á  49,90 kr  15  99,80\nVASKEPULVER 8 KG  25 129,00\nSPRAY 750 ML SP  25  49,90\nBALSAM 300 ML G  49,90\n486\n15  86,78  13,02  99,80\n269,82  58,78  328,60"
+ },
+ {
+  "name": "everything below the payment is not bought",
+  "hint": "NOK",
+  "text": "MATBUTIKK\nMELK  21,90\nBRØD  38,50\nOST 500G  89,90\nTOTALT  15\nBank:  150,30\nHerav\nDagligvarer  150,30\nRabatter  12,00\n0% kr6,00 kro,oo kr6,00"
+ },
+ {
+  "name": "a price above its name, behind the count of the line before",
+  "hint": "NOK",
+  "text": "MATBUTIKK\nBasilikum 80g  19,90\n(1 x 19,90)  44,90\nFish sauce 700mL\n(1 x 44,90)\nThai tea 400g  84,90\n(1 x 84,90)\nTotalt  149,70"
+ },
+ {
+  "name": "prices one line too high from a count on",
+  "hint": "NOK",
+  "text": "MATBUTIKK\nAGURK STK  28,90 kr/stk  57,80\nAntall: 2 stk  100,50\nGRILLET KYLLING  89,90\nHVITOST  45,43\nCASHEW 190G\nRabatt: NOK 19,47 (30% av  64,90)\nBRUS  73,80\nAntall: 2 stk  36,90 kr/stk\nLøK  10,00\nTotalt  377,43"
+ },
+ {
+  "name": "a digit that the count proves wrong",
+  "hint": "NOK",
+  "text": "MATBUTIKK\nRIS 1KG  20,00\nNudler\n3 * 19,99  58,97\nTotalt  79,97"
  }
 ]

@@ -55,6 +55,10 @@ public enum ReceiptReader {
         return filter.outputImage.flatMap { CIContext().createCGImage($0, from: CGRect(x: 0, y: 0, width: image.width, height: image.height)) }
     }
     private static func rows(in photo: Data, number: Int, hint: String?, clearer: Bool) async throws -> [ReceiptRow] {
+        ReceiptRow.rows(try await pieces(in: photo, number: number, hint: hint, clearer: clearer))
+    }
+    /// Every piece of text that Apple's text recognition finds.
+    static func pieces(in photo: Data, number: Int, hint: String?, clearer: Bool) async throws -> [ReceiptLayout.Piece] {
         try await Task.detached(priority: .userInitiated) {
             guard let source = CGImageSourceCreateWithData(photo as CFData, nil),
                   let taken = CGImageSourceCreateImageAtIndex(source, 0, nil), let image = clearer ? enhanced(taken) : taken else { return [] }
@@ -69,7 +73,7 @@ public enum ReceiptReader {
 
             let sideways = [.left, .right, .leftMirrored, .rightMirrored].contains(turn)
             let w = Double(sideways ? image.height : image.width), h = Double(sideways ? image.width : image.height)
-            let pieces = (request.results ?? []).compactMap { o -> ReceiptLayout.Piece? in
+            return (request.results ?? []).compactMap { o -> ReceiptLayout.Piece? in
                 let ways = o.topCandidates(4)
                 guard let best = ways.first else { return nil }
                 func at(_ p: CGPoint) -> (x: Double, y: Double) { (p.x * w, (1 - p.y) * h) }
@@ -78,13 +82,8 @@ public enum ReceiptReader {
                                            width: hypot(b.x - a.x, b.y - a.y), height: hypot(d.x - a.x, d.y - a.y), angle: atan2(b.y - a.y, b.x - a.x))
                 let xs = [a.x, b.x, c.x, d.x], ys = [a.y, b.y, c.y, d.y]
                 piece.spot = ReceiptSpot(photo: number, x: xs.min()! / w, y: ys.min()! / h, width: (xs.max()! - xs.min()!) / w, height: (ys.max()! - ys.min()!) / h)
-                piece.others = ways.dropFirst().map(\.string); piece.faint = best.confidence < 0.5
+                piece.others = ways.dropFirst().map(\.string); piece.trust = Double(best.confidence)
                 return piece
-            }
-            return ReceiptLayout.rows(pieces).compactMap { row in
-                let spots = row.compactMap(\.spot)
-                guard let one = spots.first else { return nil }
-                return ReceiptRow(parts: row.map { .init(text: $0.text, others: $0.others, faint: $0.faint) }, spot: spots.reduce(one) { $0.with($1) })
             }
         }.value
     }

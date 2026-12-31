@@ -598,11 +598,11 @@
   "want": {
    "items": [
     {
-     "name": "1 Suppe (@95,00)",
+     "name": "1 Suppe",
      "price": 95
     },
     {
-     "name": "2 Biff (@200,00)",
+     "name": "2 Biff",
      "price": 400
     },
     {
@@ -627,7 +627,7 @@
   "want": {
    "items": [
     {
-     "name": "LAM 15%",
+     "name": "LAM",
      "price": 370.76
     },
     {
@@ -830,15 +830,15 @@
   "want": {
    "items": [
     {
-     "name": "EPLER 15%",
+     "name": "EPLER",
      "price": 18.42
     },
     {
-     "name": "TOMAT 250GR 15%",
+     "name": "TOMAT 250GR",
      "price": 19.9
     },
     {
-     "name": "REKER 15%",
+     "name": "REKER",
      "price": 35.9
     }
    ],
@@ -980,6 +980,130 @@
    "date": "2026-12-28",
    "time": "15:38",
    "store": "VAREHUSET",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "everything below the payment is not bought",
+  "hint": "NOK",
+  "text": "MATBUTIKK\nMELK  21,90\nBRØD  38,50\nOST 500G  89,90\nTOTALT  15\nBank:  150,30\nHerav\nDagligvarer  150,30\nRabatter  12,00\n0% kr6,00 kro,oo kr6,00",
+  "want": {
+   "items": [
+    {
+     "name": "MELK",
+     "price": 21.9
+    },
+    {
+     "name": "BRØD",
+     "price": 38.5
+    },
+    {
+     "name": "OST 500G",
+     "price": 89.9
+    }
+   ],
+   "total": 150.3,
+   "sum": 150.3,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "MATBUTIKK",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "a price above its name, behind the count of the line before",
+  "hint": "NOK",
+  "text": "MATBUTIKK\nBasilikum 80g  19,90\n(1 x 19,90)  44,90\nFish sauce 700mL\n(1 x 44,90)\nThai tea 400g  84,90\n(1 x 84,90)\nTotalt  149,70",
+  "want": {
+   "items": [
+    {
+     "name": "Basilikum 80g",
+     "price": 19.9
+    },
+    {
+     "name": "Fish sauce 700mL",
+     "price": 44.9
+    },
+    {
+     "name": "Thai tea 400g",
+     "price": 84.9
+    }
+   ],
+   "total": 149.7,
+   "sum": 149.7,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "MATBUTIKK",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "prices one line too high from a count on",
+  "hint": "NOK",
+  "text": "MATBUTIKK\nAGURK STK  28,90 kr/stk  57,80\nAntall: 2 stk  100,50\nGRILLET KYLLING  89,90\nHVITOST  45,43\nCASHEW 190G\nRabatt: NOK 19,47 (30% av  64,90)\nBRUS  73,80\nAntall: 2 stk  36,90 kr/stk\nLøK  10,00\nTotalt  377,43",
+  "want": {
+   "items": [
+    {
+     "name": "AGURK STK",
+     "price": 57.8
+    },
+    {
+     "name": "GRILLET KYLLING",
+     "price": 100.5
+    },
+    {
+     "name": "HVITOST",
+     "price": 89.9
+    },
+    {
+     "name": "CASHEW 190G",
+     "price": 45.43
+    },
+    {
+     "name": "BRUS",
+     "price": 73.8
+    },
+    {
+     "name": "LØK",
+     "price": 10
+    }
+   ],
+   "total": 377.43,
+   "sum": 377.43,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "MATBUTIKK",
+   "ok": true,
+   "orphans": 0
+  }
+ },
+ {
+  "name": "a digit that the count proves wrong",
+  "hint": "NOK",
+  "text": "MATBUTIKK\nRIS 1KG  20,00\nNudler\n3 * 19,99  58,97\nTotalt  79,97",
+  "want": {
+   "items": [
+    {
+     "name": "RIS 1KG",
+     "price": 20
+    },
+    {
+     "name": "Nudler",
+     "price": 59.97
+    }
+   ],
+   "total": 79.97,
+   "sum": 79.97,
+   "currency": "NOK",
+   "date": null,
+   "time": null,
+   "store": "MATBUTIKK",
    "ok": true,
    "orphans": 0
   }

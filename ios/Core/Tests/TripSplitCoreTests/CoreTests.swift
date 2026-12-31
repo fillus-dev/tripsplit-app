@@ -341,4 +341,14 @@ final class CoreTests: XCTestCase {
         try await b.logOut()
         do { _ = try await b.trips(); XCTFail("still logged in") } catch { XCTAssertEqual((error as? BookError)?.code, "not_logged_in") }
     }
+
+    func testPriceInTwoPieces() {
+        func piece(_ t: String, _ x: Double, _ width: Double, _ y: Double) -> ReceiptLayout.Piece { .init(text: t, x: x + width / 2, y: y, width: width, height: 20, angle: 0) }
+        let text = ReceiptLayout.lines([
+            piece("SHAMPOO 400 ML", 0, 300, 0), piece("25", 400, 25, 0), piece("49", 500, 28, 0), piece(",90", 524, 30, 2),
+            piece("SOAP", 0, 100, 40), piece("25", 400, 25, 40), piece("129,00", 480, 80, 40),
+            piece("BANK", 0, 100, 80), piece("1", 460, 10, 80), piece("178.90", 480, 80, 80),
+        ])
+        XCTAssertEqual(text, "SHAMPOO 400 ML  25  49,90\nSOAP  25  129,00\nBANK  1 178.90")
+    }
 }

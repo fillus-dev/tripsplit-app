@@ -6,7 +6,7 @@ public enum ReceiptLayout {
     public struct Piece: Sendable {
         public var text: String, x: Double, y: Double, width: Double, height: Double, angle: Double
         /// For the way back to the photo.
-        var spot: ReceiptSpot?, others: [String] = [], faint = false
+        var spot: ReceiptSpot?, others: [String] = [], trust = 1.0
         public init(text: String, x: Double, y: Double, width: Double, height: Double, angle: Double = 0) {
             self.text = text; self.x = x; self.y = y; self.width = width; self.height = height; self.angle = angle
         }
@@ -18,7 +18,7 @@ public enum ReceiptLayout {
 
     static func rows(_ pieces: [Piece]) -> [[Piece]] {
         guard !pieces.isEmpty else { return [] }
-        let straight = flat(withPoints(pieces)).sorted { $0.y < $1.y }
+        let straight = flat(withPoints(whole(pieces))).sorted { $0.y < $1.y }
 
         var rows: [[Piece]] = []
         for p in straight {
@@ -34,6 +34,40 @@ public enum ReceiptLayout {
         }
         return rows.sorted { mean($0) < mean($1) }
             .map { $0.sorted { $0.x < $1.x } }
+    }
+
+    private static let front = Rx(#"^\(?-?\d{1,4}[.,]?$"#), hundreds = Rx(#"^\d{1,3}$"#)
+    private static let cents = Rx(#"^(?:[1lI|L]?([.,])\s?|[1lI|L]?[\-\s.,]{0,3})(\d{2})(\)?-?)$"#), rest = Rx(#"^\d{3}[.,]\d{2}$"#)
+    /// Prices with wide gaps are found in two pieces: "49" and ",90", or "1" and "128.69". They are one price when they touch.
+    static func whole(_ pieces: [Piece]) -> [Piece] {
+        guard let left = pieces.map({ $0.x - $0.width / 2 }).min(), let right = pieces.map({ $0.x + $0.width / 2 }).max() else { return pieces }
+        func join(_ all: [Piece], _ first: Rx, _ second: Rx, _ room: Double, _ glue: (String, String) -> String?) -> [Piece] {
+            var out = all, i = 0
+            while i < out.count {
+                let a = out[i]
+                if first.hits(a.text), let j = out.indices.first(where: { j in
+                    let b = out[j], gap = b.x - b.width / 2 - a.x - a.width / 2
+                    return j != i && second.hits(b.text) && gap > -0.6 * a.height && gap < room * a.height && b.x > a.x
+                        && abs(b.y - a.y - sin(a.angle) * (b.x - a.x)) < 0.4 * a.height && b.x > (left + right) / 2
+                }), let text = glue(a.text, out[j].text) {
+                    let b = out[j]
+                    var q = a
+                    let l = a.x - a.width / 2, r = b.x + b.width / 2
+                    q.text = text; q.x = (l + r) / 2; q.width = r - l; q.y = (a.y + b.y) / 2; q.height = max(a.height, b.height); q.trust = min(a.trust, b.trust)
+                    q.others = a.others.compactMap { glue($0, b.text) } + b.others.compactMap { glue(a.text, $0) }
+                    if let s = a.spot, let t = b.spot { q.spot = s.with(t) }
+                    out[i] = q; out.remove(at: j)
+                    if j < i { i -= 1 }
+                }
+                i += 1
+            }
+            return out
+        }
+        let points = join(pieces, front, cents, 0.5) { a, b in
+            guard front.hits(a), let m = cents.first(b) else { return nil }
+            return a.trimmingCharacters(in: CharacterSet(charactersIn: ".,")) + (m[1] ?? ".") + m[2]! + (m[3] ?? "")
+        }
+        return join(points, hundreds, rest, 0.9) { a, b in hundreds.hits(a) && rest.hits(b) ? a + " " + b : nil }
     }
 
     private static let amount = Rx(#"^-?\d{1,3}(?: ?\d{3})*[.,]\d{2}$"#)
