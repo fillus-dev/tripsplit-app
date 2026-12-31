@@ -9,6 +9,14 @@ import FoundationModels
 /// Reads receipts on the device: Apple's text recognition, then the rules, then Apple's language model where there is one.
 /// Nothing is sent anywhere.
 public enum ReceiptReader {
+    /// Whether Apple's language model can help with the difficult ones: a newer phone, iOS 26 and Apple Intelligence turned on.
+    public static var hasModel: Bool {
+        #if canImport(FoundationModels)
+        if #available(iOS 26, macOS 26, *) { return SystemLanguageModel.default.isAvailable }
+        #endif
+        return false
+    }
+
     public static func read(_ photos: [Data], hint: String?) async -> [ScannedReceipt] {
         var texts: [String] = []
         for photo in photos { texts.append((try? await text(in: photo, hint: hint)) ?? "") }

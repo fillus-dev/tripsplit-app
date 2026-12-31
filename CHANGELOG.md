@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-31
+- A reading that does not add up no longer uses one of the free readings. Settings says that Apple Intelligence helps with difficult receipts, on phones where it is off or missing.
 - The iPhone app is called FillSplit (bundle id `no.fillus.fillsplit`, subscription `no.fillus.fillsplit.unlimited.monthly`, planned at 29 kr a month). The server keeps the name TripSplit.
 - `ios.yml` also archives the app for a real iPhone, and can send it to TestFlight when the four Apple secrets are there. The upload is untested.
 

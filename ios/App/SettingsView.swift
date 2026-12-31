@@ -42,13 +42,18 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(t("Reading receipts", "อ่านใบเสร็จ", "Lese kvitteringer")) {
+                Section {
                     if model.membership.unlimited {
                         Label(t("Unlimited", "ไม่จำกัด", "Ubegrenset"), systemImage: "checkmark.seal")
                         Button(t("Manage subscription", "จัดการสมาชิก", "Administrer abonnement")) { manage = true }
                     } else {
                         LabeledContent(t("Free this month", "ฟรีเดือนนี้", "Gratis denne måneden"), value: "\(model.membership.allowance.left())/\(ScanAllowance.free)")
                         Button(t("Get unlimited", "สมัครแบบไม่จำกัด", "Få ubegrenset")) { paywall = true }
+                    }
+                } header: { Text(t("Reading receipts", "อ่านใบเสร็จ", "Lese kvitteringer")) }
+                footer: {
+                    if !ReceiptReader.hasModel {
+                        Text(t("Works on every iPhone. With Apple Intelligence turned on, difficult receipts are read better.", "ใช้ได้กับ iPhone ทุกเครื่อง ถ้าเปิด Apple Intelligence จะอ่านใบเสร็จยาก ๆ ได้ดีขึ้น", "Virker på alle iPhone-er. Med Apple Intelligence slått på leses vanskelige kvitteringer bedre."))
                     }
                 }
                 Section {

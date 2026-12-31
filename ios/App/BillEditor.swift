@@ -84,7 +84,7 @@ struct BillEditor: View {
         } footer: {
             if !model.membership.unlimited {
                 let left = model.membership.allowance.left()
-                Text(t("Free readings left this month: \(left)", "อ่านฟรีเดือนนี้เหลือ \(left) ครั้ง", "Gratis lesinger igjen denne måneden: \(left)"))
+                Text(t("Free readings left this month: \(left). A reading that does not add up is not counted.", "อ่านฟรีเดือนนี้เหลือ \(left) ครั้ง ถ้าอ่านแล้วยอดไม่ตรง ไม่นับ", "Gratis lesinger igjen denne måneden: \(left). En lesing som ikke stemmer, telles ikke."))
             }
         }
     }
@@ -111,7 +111,7 @@ struct BillEditor: View {
                 problem = t("No amounts could be read. The photo is kept with the bill, and this did not use a reading.", "อ่านยอดเงินไม่ได้ เก็บรูปไว้กับบิลแล้ว และไม่นับโควตา", "Fant ingen beløp. Bildet følger regningen, og dette brukte ingen lesing.")
                 return
             }
-            model.membership.countScan()
+            if ScanAllowance.costs(found) { model.membership.countScan() }
             var base = draft
             base.mode = .equal
             let all = found.map { r -> BillDraft in
