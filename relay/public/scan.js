@@ -154,8 +154,10 @@
       return;
     }
     // One digit was taken for another that looks like it. Believed when exactly one change makes the receipt add up.
-    for (const t of [...(r.total === null ? [] : [r.total]), ...seen.sort((a, b) => Math.abs(a - sum) - Math.abs(b - sum))]) {
-      const fits = sure(t) ? r.items.filter(i => lookAlike(i.price, i.price + t - sum)) : [];
+    // When the total itself is printed once only, it can also be an amount that is printed once: "396,50" was only one line of the VAT table.
+    const near = l => l.sort((a, b) => Math.abs(a - sum) - Math.abs(b - sum) || a - b), once = r.total === null || all === 2 * r.total || told.filter(a => a.has(r.total)).length > 1 ? [] : [...new Set(told.flatMap(a => [...a]))].filter(t => t > r.total && !seen.includes(t));
+    for (const t of [...(r.total === null ? [] : [r.total]), ...near(seen), ...near(once)]) {
+      const fits = sure(t) || once.includes(t) ? r.items.filter(i => lookAlike(i.price, i.price + t - sum)) : [];
       if (fits.length === 1) { fits[0].price += t - sum; fits[0].unsure = true; r.total = t; return; }
     }
     if (r.total === null) return;

@@ -221,6 +221,7 @@ public enum ReceiptParser {
             guard var value = value(m) else { continue }
             var name = countInFront.replace(quantityBehind.replace(m.before, ""), "").trimmingCharacters(in: .whitespacesAndNewlines)
             if name.isEmpty, !whole {   // a price on a line of its own
+                if closed, !card.isEmpty { continue }   // "Total" is a column of the VAT table there
                 if next == true { r.total = value; end = i + 1; break }
                 if next != nil || twice == value { next = nil; twice = nil; continue }
                 if let o = last {

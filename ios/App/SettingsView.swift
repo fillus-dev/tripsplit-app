@@ -102,6 +102,10 @@ struct SettingsView: View {
             if m.unlimited {
                 Text(t("Unlimited", "ไม่จำกัด", "Ubegrenset")).font(.display(30)).foregroundStyle(Theme.brand)
                 Button(t("Manage subscription", "จัดการสมาชิก", "Administrer abonnement")) { manage = true }.buttonStyle(.ghost)
+            } else if m.tester {
+                Text(t("Unlimited", "ไม่จำกัด", "Ubegrenset")).font(.display(30)).foregroundStyle(Theme.brand)
+                Text(t("Free while you test the app from TestFlight", "ฟรีระหว่างที่คุณทดสอบแอปจาก TestFlight", "Gratis mens du tester appen fra TestFlight")).font(.subheadline).foregroundStyle(Theme.ink2)
+                Button(t("See the subscription", "ดูแบบสมัครสมาชิก", "Se abonnementet")) { sheet = .paywall }.buttonStyle(.ghost)
             } else {
                 Text(t("\(left) of \(ScanAllowance.free) free left", "ฟรีอีก \(left) จาก \(ScanAllowance.free) ครั้ง", "\(left) av \(ScanAllowance.free) gratis igjen")).font(.display(28))
                 HStack(spacing: 6) { ForEach(0..<ScanAllowance.free, id: \.self) { Capsule().fill($0 < left ? Theme.brand : Theme.line).frame(height: 7) } }.accessibilityHidden(true)

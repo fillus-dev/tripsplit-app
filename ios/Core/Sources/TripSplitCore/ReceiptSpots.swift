@@ -92,13 +92,17 @@ extension ScannedReceipt {
             return
         }
 
-        for t in [total].compactMap({ $0 }) + seen.sorted(by: { abs($0 - sum) < abs($1 - sum) }) {
+        // When the total itself is printed once only, it can also be an amount that is printed once: "396,50" was only one line of the VAT table.
+        func near(_ l: Set<Int>) -> [Int] { l.sorted { (abs($0 - sum), $0) < (abs($1 - sum), $1) } }
+        var once: Set<Int> = []
+        if let total, whole != 2 * total, tail.count(where: { ReceiptParser.amounts(in: $0.text).contains(total) }) < 2 { once = tail.reduce(into: Set<Int>()) { $0.formUnion(ReceiptParser.amounts(in: $1.text)) }.filter { $0 > total && !seen.contains($0) } }
+        for t in [total].compactMap({ $0 }) + near(Set(seen)) + near(once) {
             let gap = t - sum
             // The same ink can be read in another way, or one digit was taken for another that looks like it. Believed when exactly one change makes the receipt add up.
             var fits: Set<[Int]> = [], alike: Set<[Int]> = []
             for (i, item) in items.enumerated() {
                 let want = item.price + gap
-                if sure(t), Self.lookAlike(item.price, want) { alike.insert([i, want]) }
+                if sure(t) || once.contains(t), Self.lookAlike(item.price, want) { alike.insert([i, want]) }
                 guard let f = found[i], want.signum() == item.price.signum() else { continue }
                 for part in rows[f.upperBound].parts where ReceiptParser.amounts(in: part.text).contains(abs(item.price)) {
                     if part.others.contains(where: { ReceiptParser.amounts(in: $0).contains(abs(want)) }) { fits.insert([i, want]) }

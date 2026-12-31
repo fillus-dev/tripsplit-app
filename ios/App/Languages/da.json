@@ -285,5 +285,7 @@
  "Who are you?": "Hvem er du?",
  "With an iPhone they use the app. On other phones the link opens in the browser.": "Med iPhone bruger de appen. På andre telefoner åbner linket i browseren.",
  "You get a link to send. Everything is encrypted, and only those with the link can read it.": "Du får et link at sende. Alt er krypteret, og kun dem med linket kan læse det.",
- "Your own server": "Din egen server"
+ "Your own server": "Din egen server",
+ "Free while you test the app from TestFlight": "Gratis, mens du tester appen fra TestFlight",
+ "See the subscription": "Se abonnementet"
 }

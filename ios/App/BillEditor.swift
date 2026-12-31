@@ -94,7 +94,7 @@ struct BillEditor: View {
         Note(text: t("Lay the receipt flat in good light, with all of it in the picture. Then it is read best.", "วางบิลให้เรียบ แสงพอ และถ่ายให้เห็นครบทั้งใบ จะอ่านได้ตรงที่สุด", "Legg kvitteringen flatt i godt lys, med hele i bildet. Da leses den best."), icon: "lightbulb", info: true)
         if hasCamera { Button { allowed { picking = true } } label: { Label(t("Choose from photos", "เลือกจากอัลบั้ม", "Velg fra bilder"), systemImage: "photo.on.rectangle") }.buttonStyle(.ghost) }
         Button(t("No receipt? Type the amount", "ไม่มีบิล? พิมพ์ยอดเอง", "Ingen kvittering? Skriv beløpet")) { step = .check }.buttonStyle(LinkButtonStyle()).frame(maxWidth: .infinity)
-        if !model.membership.unlimited {
+        if !model.membership.unlimited && !model.membership.tester {
             let left = model.membership.allowance.left()
             Note(text: t("Free readings left this month: \(left). A reading that does not add up is not counted.", "อ่านฟรีเดือนนี้เหลือ \(left) ครั้ง ถ้าอ่านแล้วยอดไม่ตรง ไม่นับ", "Gratis lesinger igjen denne måneden: \(left). En lesing som ikke stemmer, telles ikke."), icon: "doc.viewfinder", info: true)
         }

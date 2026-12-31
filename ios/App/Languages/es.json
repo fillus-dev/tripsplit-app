@@ -285,5 +285,7 @@
  "Who are you?": "¿Quién eres?",
  "With an iPhone they use the app. On other phones the link opens in the browser.": "Con un iPhone usan la app. En otros teléfonos el enlace se abre en el navegador.",
  "You get a link to send. Everything is encrypted, and only those with the link can read it.": "Recibes un enlace para enviar. Todo está cifrado y solo quien tenga el enlace puede leerlo.",
- "Your own server": "Tu propio servidor"
+ "Your own server": "Tu propio servidor",
+ "Free while you test the app from TestFlight": "Gratis mientras pruebas la app desde TestFlight",
+ "See the subscription": "Ver la suscripción"
 }

@@ -8,6 +8,8 @@ import UIKit
 @MainActor @Observable final class Membership {
     static let monthly = "no.fillus.fillsplit.unlimited.monthly"
     private(set) var unlimited = false
+    /// The app came from TestFlight: whoever tries it out may read as much as they like.
+    private(set) var tester = false
     private(set) var allowance: ScanAllowance
     @ObservationIgnored private var listener: Task<Void, Never>?
 
@@ -27,10 +29,11 @@ import UIKit
             if case .verified(let bought) = owned, bought.productID == Self.monthly, bought.revocationDate == nil { active = true }
         }
         unlimited = active
+        if !tester, case .verified(let app)? = try? await AppTransaction.shared, app.environment == .sandbox { tester = true }
     }
-    var mayScan: Bool { unlimited || allowance.left() > 0 }
+    var mayScan: Bool { unlimited || tester || allowance.left() > 0 }
     func countScan() {
-        if unlimited { return }
+        if unlimited || tester { return }
         allowance.use()
         Keychain.write("scans", try? JSONEncoder().encode(allowance))
     }

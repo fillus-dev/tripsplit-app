@@ -162,6 +162,7 @@ function parseReceipt(text, currencyHint) {
       .replace(/^\d{1,2}[.,]00\s+(?=\S)/, '')   // "1.00 Soup": how many
       .trim();
     if (!name && !zeroDec) {   // a price on a line of its own
+      if (closed && card.length) continue;   // "Total" is a column of the VAT table there
       if (next === 'total') { total = price; end = idx + 1; break; }
       if (next === 'skip' || twice === price) { next = twice = null; continue; }
       if (last) { const again = counted ? price : null; found(last); add(last.name, price, null, last.above); twice = again; }

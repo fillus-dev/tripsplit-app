@@ -175,6 +175,14 @@ test('a name without a price stays on the list', () => {
   assert.deepEqual([one.items.length, one.check, !!one.items[2].spot], [5, true, true]);
   assert.deepEqual([unsure.items[2].price, unsure.items[2].unsure], [0, true]);
 });
+test('one line of the VAT table is not the total', () => {
+  const items = [['FJORD BUTIKK', 100, 50], ['SÅPE 1L', 100, 100], ['129,00', 700, 100], ['KLUT 3 PK', 100, 150], ['49,90', 700, 150], ['SVAMP', 100, 200], ['32,90', 700, 200], ['BØTTE', 100, 250], ['90,00', 700, 250], ['NVA%', 100, 450], ['Grunnlag', 250, 450], ['Total', 700, 450]];
+  for (const end of [[['185,44', 250, 500], ['46,36', 450, 500], ['231,80', 700, 500], ['74,12', 450, 550], ['321,80', 700, 550]],
+                     [['Á AÉTALE', 100, 330], ['321,80', 700, 330], ['KORT BETALING', 100, 380], ['321,80', 700, 380], ['231,80', 700, 500]]]) {
+    const r = Scan.receipt(paper([...items, ...end]), 'NOK');
+    assert.deepEqual([r.total, r.items[2].price, r.items[2].unsure, r.check], [32180, 5290, true, true]);
+  }
+});
 test('five free readings a month', () => {
   const dec = new Date(2026, 11, 31).getTime(), jan = new Date(2027, 0, 1).getTime();
   let used;

@@ -46,6 +46,14 @@ final class CoreTests: XCTestCase {
         let r = try await located(lines)
         XCTAssertEqual(r.total, 38150); XCTAssertEqual(r.items.map(\.price), [9980, 12900, 4990, 5290, 4990]); XCTAssertEqual(r.unsure, [3])
     }
+    func testOneLineOfTheVatTableIsNotTheTotal() async throws {
+        let shop = ["FJORD BUTIKK", "SÅPE 1L  129,00", "KLUT 3 PK  49,90", "SVAMP  32,90", "BØTTE  90,00"]
+        for end in [["NVA%  Grunnlag  MVA  Total", "185,44  46,36  231,80", "74,12  321,80"],              // the total is only in the last line
+                    ["Á AÉTALE  321,80", "KORT BETALING  321,80", "NVA%  Grunnlag  Total", "231,80"]] {   // a column with the name Total
+            let r = try await located(shop + end)
+            XCTAssertEqual(r.items[2].price, 5290); XCTAssertEqual(r.total, 32180); XCTAssertTrue(r.unsure.contains(2))
+        }
+    }
     func testDoesNotCorrectWithAnUnsureTotal() async throws {
         let r = try await located(Array(europris.dropLast()) + ["Å BETALE  381,50", "KORT  361,60"])
         XCTAssertEqual(r.items[3].price, 3290); XCTAssertTrue(r.unsure.contains(3))
