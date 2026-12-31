@@ -65,7 +65,11 @@ struct BillEditor: View {
         .fullScreenCover(item: $comparing) { CompareView(book: book, trip: detail.trip.id, draft: $draft, id: $0.item) }
         .onAppear {
             #if targetEnvironment(simulator)
-            if ProcessInfo.processInfo.environment["DEMO"] == "scan", step == .photo { read([demoReceipt()]) }
+            switch ProcessInfo.processInfo.environment["DEMO"] {
+            case "scan" where step == .photo: read([demoReceipt(total: "225,10")])
+            case "receipt" where step == .photo: read([demoReceipt(total: "205,10")])
+            default: break
+            }
             #endif
             if draft.id != nil { step = ProcessInfo.processInfo.environment["DEMO"] == "split" ? .split : .check }
         }

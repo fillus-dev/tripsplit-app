@@ -74,7 +74,7 @@ struct GroupView: View {
             await load()
             switch ProcessInfo.processInfo.environment["DEMO"] {
             case "bill": if let b = detail?.bills.first(where: { $0.items.count > 1 }) { sheet = .bill(b) }
-            case "photo", "scan": editing = Editing()
+            case "photo", "scan", "receipt": editing = Editing()
             case "check", "split": editing = Editing(bill: detail?.bills.first { $0.items.count > 1 })
             case "more": sheet = .more
             case let name?: tab = Tab(rawValue: name) ?? .bills

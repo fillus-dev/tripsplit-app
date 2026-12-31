@@ -180,9 +180,9 @@ final class ZoomView: UIScrollView, UIScrollViewDelegate {
 }
 
 #if targetEnvironment(simulator)
-/// An invented receipt with a wrong total, for pictures and tests of the app.
-func demoReceipt() -> UIImage {
-    let lines = [("FJORD MAT", ""), ("28.12.2026 17:42", ""), ("MELK LETT 1L", "21,90"), ("BRØD GROVT", "38,50"), ("OST HVIT 500G", "89,80"), ("KAFFE", "54,90"), ("TOTALT", "225,10")]
+/// An invented receipt, for pictures and tests of the app. Its items add up to 205,10.
+func demoReceipt(total: String) -> UIImage {
+    let lines = [("FJORD MAT", ""), ("28.12.2026 17:42", ""), ("MELK LETT 1L", "21,90"), ("BRØD GROVT", "38,50"), ("OST HVIT 500G", "89,80"), ("KAFFE", "54,90"), ("TOTALT", total)]
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     return UIGraphicsImageRenderer(size: CGSize(width: 1000, height: 1100), format: format).image { c in
