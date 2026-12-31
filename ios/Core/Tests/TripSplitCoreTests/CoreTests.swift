@@ -217,7 +217,7 @@ final class CoreTests: XCTestCase {
     }
 
     /// What a person does with a group, on the phone and on a real server.
-    private func tour(_ book: any Book, currency: String, people: (Int) async throws -> Void) async throws {
+    func tour(_ book: any Book, currency: String, people: (Int) async throws -> Void) async throws {
         let id = try await book.save(TripDraft(name: "Cabin", currency: currency), trip: nil)
         try await people(id)
         var d = try await book.detail(id)
@@ -229,7 +229,7 @@ final class CoreTests: XCTestCase {
         try await book.save(bill, in: d)
         d = try await book.detail(id)
         XCTAssertEqual(d.bills[0].shares.values.sorted(), [3333, 3333, 3334])
-        let photo = try await book.photo(d.bills[0].photos[0])
+        let photo = try await book.photo(d.bills[0].photos[0], trip: id)
         XCTAssertEqual(photo, Data([0xFF, 0xD8, 1, 2, 3]))
 
         // Changed to items, with a discount, a fixed amount and two payers, in another currency.
@@ -325,7 +325,7 @@ final class CoreTests: XCTestCase {
         try await a.claim(d.bills[0].items[1].id, on: true)
         try await a.finishClaiming(d.bills[0].id)
         d = try await b.detail(id)
-        let bo = try await b.me()
+        let bo = try await b.me(id)
         XCTAssertEqual(d.bills[0].shares[bo], 9000)
         try await b.comment(d.bills[0].id, "Thanks")
         let comments = try await a.comments(d.bills[0].id)
@@ -337,7 +337,7 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(blocking, ["Dinner"])
         try await a.deleteTrip(id)
         try await again.deleteAccount(pin: "482911")
-        do { _ = try await a.me(); XCTFail("account still there") } catch { XCTAssertEqual((error as? BookError)?.code, "not_logged_in") }
+        do { _ = try await a.account(); XCTFail("account still there") } catch { XCTAssertEqual((error as? BookError)?.code, "not_logged_in") }
         try await b.logOut()
         do { _ = try await b.trips(); XCTFail("still logged in") } catch { XCTAssertEqual((error as? BookError)?.code, "not_logged_in") }
     }

@@ -5,7 +5,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 WHOLE = re.compile(r"^(at|steps|left|count( - next\.count)?|ScanAllowance\.free|[\w.]+\.count)$")  # these are whole numbers, and Swift calls them %lld
 
 def texts():
-    for path in sorted(glob.glob(os.path.join(here, "App", "*.swift"))):
+    for path in sorted(glob.glob(os.path.join(here, "App", "*.swift")) + glob.glob(os.path.join(here, "Shared", "*.swift"))):
         code = open(path, encoding="utf-8").read()
         for found in re.finditer(r'(?<![A-Za-z_.])t\(\s*"', code):
             i, key = found.end(), ""

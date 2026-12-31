@@ -5,6 +5,7 @@ import TripSplitCore
 struct CompareView: View {
     @Environment(\.dismiss) private var dismiss
     let book: any Book
+    let trip: Int
     @Binding var draft: BillDraft
     /// The item to look at. Nil shows only the photo.
     @State var id: UUID?
@@ -36,7 +37,7 @@ struct CompareView: View {
         .foregroundStyle(Theme.ink).background(Theme.bg.ignoresSafeArea())
         .task {
             var all: [Data] = []
-            for id in draft.keptPhotos { if let data = try? await book.photo(id) { all.append(data) } }
+            for id in draft.keptPhotos { if let data = try? await book.photo(id, trip: trip) { all.append(data) } }
             photos = all + draft.newPhotos
             turn()
             await show()

@@ -1,0 +1,9 @@
+{
+ "secret": "AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o",
+ "room": "1c485783b4d6b01426baa4292ac712c5",
+ "pass": "d675edab8f31b0a0d559187c8f68af12cfb3db24f4f30bc50c06e372b26d48ff",
+ "label": "group",
+ "iv": "AQIDBAUGBwgJCgsM",
+ "text": "{\"trip\":\"Bærum ทริป\"}",
+ "sealed": "AQIDBAUGBwgJCgsMUBli0y6JTHjopBf1PSJo+BLIIAuPqxmQBtUXmH1O1gaXnMFROi6vol/DYxaglg=="
+}

@@ -119,6 +119,66 @@ final class WalkTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Lofoten"].exists)
     }
 
+    /// Needs the relay that the workflow starts, with an invented group:  SAMPLE=1 node relay/dev.mjs 4400
+    private let relay = "http://localhost:4400"
+
+    func testShareAGroup() {
+        app.launchEnvironment["RELAY"] = relay
+        open("bills")
+        tap("More")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Share with friends'")).firstMatch.tap()
+        tap("Share the group")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Invite friends'")).firstMatch.waitForExistence(timeout: 30))
+        picture("invite")
+        tap("Close")
+        see("Fjord Mat")
+
+        tap("Add bill")
+        tap("No receipt? Type the amount")
+        write("300", in: app.textFields["0"].firstMatch)
+        write("Taxi", in: app.textFields["Taxi, dinner …"])
+        tap("Next")
+        tap("Save bill")
+        see("Taxi")
+        tap("Settle")
+        tap("Remind")
+        see("has not turned on notifications")
+
+        tap("More")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Change the link'")).firstMatch.tap()
+        app.buttons.matching(identifier: "Change the link").allElementsBoundByIndex.last!.tap()
+        see("The link has been changed")
+        tap("Bills")
+        see("Taxi")
+        tap("Back")
+        see("Shared with friends")
+        picture("list")
+    }
+
+    func testJoinAGroup() {
+        app.launchEnvironment["RELAY"] = relay
+        open("groups")
+        tap("Join with a link")
+        write("https://split.fillus.no/#/t/AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o\n", in: app.textFields["Invitation link"])
+        see("Who are you?")
+        see("Already uses this group")
+        picture("join")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sam'")).firstMatch.tap()
+        tap("Join")
+        see("Fløibanen")
+        see("your share 140 kr")
+        tap("More")
+        tap("Leave the group")
+        tap("Leave")
+        see("My groups")
+        XCTAssertFalse(app.staticTexts["Bergen"].exists)
+    }
+    private func picture(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name; shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testChangeTheLanguage() {
         open("groups")
         tap("Settings")

@@ -1,0 +1,19 @@
+// The relay as it runs on split.fillus.no. For your own: another name, domain, database id, team and bundle id.
+{
+  "name": "fillsplit",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "split.fillus.no", "custom_domain": true }],
+  "assets": { "directory": "public" },
+  "d1_databases": [{ "binding": "DB", "database_name": "fillsplit", "database_id": "" }],
+  "ratelimits": [
+    { "name": "CALLS", "namespace_id": "7401", "simple": { "limit": 240, "period": 60 } },
+    { "name": "NEW", "namespace_id": "7402", "simple": { "limit": 10, "period": 60 } },
+    { "name": "NOTES", "namespace_id": "7403", "simple": { "limit": 20, "period": 60 } }
+  ],
+  "triggers": { "crons": ["17 3 * * *"] },
+  "observability": { "enabled": false },
+  // Secrets, set with "wrangler secret put": APNS_KEY (the .p8 file) and APNS_KEY_ID. Without them only the web gets notifications.
+  "vars": { "BUNDLE_ID": "no.fillus.fillsplit", "APPLE_TEAM_ID": "", "CONTACT": "mailto:post@fillus.no" }
+}

@@ -13,10 +13,11 @@ struct GroupView: View {
         var icon: String { switch self { case .bills: "doc.text"; case .settle: "arrow.left.arrow.right"; case .shopping: "cart"; case .plan: "calendar" } }
     }
     enum Sheet: Identifiable {
-        case bill(Bill), pick(Bill), more, edit, people, delete, shopping(ShoppingItem), plan(Plan)
+        case bill(Bill), pick(Bill), more, edit, people, share, notifications, link, leave, delete, shopping(ShoppingItem), plan(Plan)
         var id: String {
             switch self {
             case .bill(let b): "bill\(b.id)"; case .pick(let b): "pick\(b.id)"; case .more: "more"; case .edit: "edit"; case .people: "people"; case .delete: "delete"
+            case .share: "share"; case .notifications: "notifications"; case .link: "link"; case .leave: "leave"
             case .shopping(let s): "shopping\(s.id)"; case .plan(let p): "plan\(p.id)"
             }
         }
@@ -26,7 +27,10 @@ struct GroupView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let ref: GroupRef
+    @Environment(\.scenePhase) private var phase
+    /// Changes when the group goes to friends, or gets a new link.
+    @State var ref: GroupRef
+    @State private var link: URL?
     @State private var detail: TripDetail?
     @State private var me = 0
     @State private var tab = Tab.bills
@@ -63,6 +67,8 @@ struct GroupView: View {
                            canPick: ref.place == .server, saved: saved)
             }
         }
+        .task(id: phase) { await watch() }
+        .onChange(of: model.news) { Task { await load() } }
         .task {
             await load()
             switch ProcessInfo.processInfo.environment["DEMO"] {
@@ -120,10 +126,27 @@ struct GroupView: View {
             case .more: more(d)
             case .edit: GroupEditor(detail: d, place: ref.place) { _ in saved() }
             case .people: PeopleView(ref: ref, detail: d, me: me, saved: saved)
+            case .share: ShareView(trip: ref.id) { after = { sheet = .more }; ref = $0; Task { await load() } }
+            case .notifications: NotificationsView()
+            case .link:
+                ConfirmSheet(title: t("Change the link?", "เปลี่ยนลิงก์?", "Endre lenken?"), text: t("The old link stops working for everyone. Send the new one to those who should stay.", "ลิงก์เดิมจะใช้ไม่ได้กับทุกคน ส่งลิงก์ใหม่ให้คนที่ยังอยู่ในกลุ่ม", "Den gamle lenken slutter å virke for alle. Send den nye til dem som skal bli."),
+                             button: t("Change the link", "เปลี่ยนลิงก์", "Endre lenken")) {
+                    Task {
+                        do {
+                            guard let shared = model.shared else { return }
+                            ref = GroupRef(place: .shared, id: try await shared.changeLink(ref.id))
+                            await load(); await model.reload()
+                            problem = t("The link has been changed. Send it to your friends.", "เปลี่ยนลิงก์แล้ว ส่งให้เพื่อนได้เลย", "Lenken er endret. Send den til vennene dine.")
+                        } catch { problem = words(error) }
+                    }
+                }
+            case .leave:
+                ConfirmSheet(title: t("Leave the group?", "ออกจากกลุ่ม?", "Forlate gruppen?"), text: t("The group stays for the others. You can come back with the link.", "กลุ่มยังอยู่สำหรับคนอื่น กลับเข้ามาได้ด้วยลิงก์เดิม", "Gruppen blir værende for de andre. Du kan komme tilbake med lenken."),
+                             button: t("Leave", "ออก", "Forlat")) { let id = ref.id; act({ _ in try await model.shared?.leave(id) }) { dismiss(); await model.reload() } }
             case .delete:
                 ConfirmSheet(title: t("Delete the group?", "ลบกลุ่มนี้?", "Slette gruppen?"),
-                             text: t("“\(d.trip.name)” and its \(d.bills.count) bills are deleted for good.", "“\(d.trip.name)” และบิลทั้ง \(d.bills.count) ใบจะถูกลบถาวร", "«\(d.trip.name)» og de \(d.bills.count) regningene slettes for godt."),
-                             button: t("Delete group", "ลบกลุ่ม", "Slett gruppen")) { act({ try await $0.deleteTrip(ref.id) }) { await model.reload(); dismiss() } }
+                             text: t("“\(d.trip.name)” and its \(d.bills.count) bills are deleted for good.", "“\(d.trip.name)” และบิลทั้ง \(d.bills.count) ใบจะถูกลบถาวร", "«\(d.trip.name)» og de \(d.bills.count) regningene slettes for godt.") + (ref.place == .phone ? "" : " " + t("They are gone for everyone in the group.", "ทุกคนในกลุ่มจะไม่เห็นอีก", "De blir borte for alle i gruppen.")),
+                             button: t("Delete group", "ลบกลุ่ม", "Slett gruppen")) { let id = ref.id; act({ try await $0.deleteTrip(id) }) { dismiss(); await model.reload() } }
             case .shopping(let i): ShoppingEditor(item: i, save: { item in act { try await $0.save(item, trip: ref.id) } }, delete: { act { try await $0.deleteShopping(i.id, trip: ref.id) } })
             case .plan(let p): PlanEditor(plan: p, save: { plan in act { try await $0.save(plan, trip: ref.id) } }, delete: { act { try await $0.deletePlan(p.id, trip: ref.id) } })
             }
@@ -132,15 +155,32 @@ struct GroupView: View {
 
     private func more(_ d: TripDetail) -> some View {
         SheetPage(title: d.trip.name) {
+            if ref.place == .phone, model.shared != nil {
+                Button { then { sheet = .share } } label: { Line(title: t("Share with friends", "แชร์กับเพื่อน", "Del med venner"), sub: t("Then you all see the same bills", "แล้วทุกคนเห็นบิลเดียวกัน", "Da ser alle de samme regningene")) { Tile(icon: "person.badge.plus", color: Theme.brand) } end: { Chevron() } }.buttonStyle(RowButtonStyle()).card()
+            }
+            if ref.place == .shared, let link {
+                VStack(spacing: 0) {
+                    ShareLink(item: link) { Line(title: t("Invite friends", "ชวนเพื่อน", "Inviter venner"), sub: t("Send a link", "ส่งลิงก์ให้เพื่อน", "Send en lenke")) { Tile(icon: "square.and.arrow.up", color: Theme.brand) } end: { Chevron() } }
+                    Theme.line2.frame(height: 1)
+                    Button { UIPasteboard.general.url = link; sheet = nil; problem = t("Link copied", "คัดลอกลิงก์แล้ว", "Lenken er kopiert") } label: { Line(title: t("Copy the link", "คัดลอกลิงก์", "Kopier lenken")) { Tile(icon: "link") } end: {} }
+                    Theme.line2.frame(height: 1)
+                    Button { then { sheet = .link } } label: { Line(title: t("Change the link", "เปลี่ยนลิงก์", "Endre lenken"), sub: t("If the link has reached the wrong person", "ถ้าลิงก์หลุดไปถึงคนที่ไม่ควรได้", "Hvis lenken har havnet hos feil person")) { Tile(icon: "arrow.triangle.2.circlepath") } end: { Chevron() } }
+                }.buttonStyle(RowButtonStyle()).card()
+            }
             VStack(spacing: 0) {
                 Button { then { sheet = .people } } label: { Line(title: t("People", "คนในกลุ่ม", "Personer"), sub: d.members.map(\.shown).joined(separator: ", ")) { Tile(icon: "person.2.fill") } end: { Chevron() } }
                 if ref.place == .server, let code = d.trip.inviteCode, let server = model.server {
                     Theme.line2.frame(height: 1)
                     ShareLink(item: server.invitation(code)) { Line(title: t("Invite friends", "ชวนเพื่อน", "Inviter venner"), sub: t("Send a link", "ส่งลิงก์ให้เพื่อน", "Send en lenke")) { Tile(icon: "link") } end: { Chevron() } }
                 }
+                if ref.place == .shared {
+                    Theme.line2.frame(height: 1)
+                    Button { then { sheet = .notifications } } label: { Line(title: t("Notifications", "การแจ้งเตือน", "Varsler")) { Tile(icon: "bell.fill") } end: { Chevron() } }
+                }
                 Theme.line2.frame(height: 1)
                 Button { then { sheet = .edit } } label: { Line(title: t("Edit group", "แก้ไขกลุ่ม", "Rediger gruppe"), sub: t("Name, type and currency", "ชื่อ ประเภท และสกุลเงิน", "Navn, type og valuta")) { Tile(icon: "pencil") } end: { Chevron() } }
             }.buttonStyle(RowButtonStyle()).card()
+            if ref.place == .shared { Button { then { sheet = .leave } } label: { Label(t("Leave the group", "ออกจากกลุ่ม", "Forlat gruppen"), systemImage: "rectangle.portrait.and.arrow.right") }.buttonStyle(.ghost).padding(.top, 8) }
             Button { then { sheet = .delete } } label: { Label(t("Delete group", "ลบกลุ่ม", "Slett gruppe"), systemImage: "trash") }.buttonStyle(.danger).padding(.top, 8)
         }.presentationDetents([.medium, .large])
     }
@@ -188,6 +228,9 @@ struct GroupView: View {
                     Button { UIPasteboard.general.string = Money.plain(x.amount); problem = t("Amount copied", "คัดลอกยอดแล้ว", "Beløpet er kopiert") } label: { Label(t("Copy", "คัดลอกยอด", "Kopier"), systemImage: "doc.on.doc") }.buttonStyle(.soft)
                     Button { act { try await $0.pay(x, trip: ref.id) } } label: { Label(t("Paid", "โอนแล้ว", "Betalt"), systemImage: "checkmark") }.buttonStyle(.main)
                 }
+                if ref.place == .shared, x.to == me {
+                    Button { remind(x, d) } label: { Label(t("Remind", "เตือน", "Minn på"), systemImage: "bell") }.buttonStyle(LinkButtonStyle())
+                }
                 if x.from == me, let phone = d.member(x.to)?.phone, !phone.isEmpty {
                     Button { UIPasteboard.general.string = phone; problem = t("Number copied", "คัดลอกเบอร์แล้ว", "Nummeret er kopiert") } label: { Label(phone, systemImage: "phone") }.buttonStyle(LinkButtonStyle())
                 }
@@ -208,6 +251,14 @@ struct GroupView: View {
                     }
                 }
             }
+        }
+    }
+    private func remind(_ x: Transfer, _ d: TripDetail) {
+        Task {
+            do {
+                let sent = try await model.shared?.remind(x, trip: ref.id) ?? 0
+                problem = sent > 0 ? t("Reminder sent", "ส่งเตือนแล้ว", "Påminnelse sendt") : t("\(d.name(x.from)) has not turned on notifications", "\(d.name(x.from)) ยังไม่ได้เปิดการแจ้งเตือน", "\(d.name(x.from)) har ikke slått på varsler")
+            } catch { problem = words(error) }
         }
     }
     private func pays(_ from: Int, _ to: Int, _ d: TripDetail) -> String {
@@ -269,9 +320,21 @@ struct GroupView: View {
 
     private func load() async {
         guard let book = model.book(ref.place) else { return }
-        do { me = try await book.me(); detail = try await book.detail(ref.id) }
+        do {
+            me = try await book.me(ref.id); detail = try await book.detail(ref.id)
+            guard ref.place == .shared, let shared = model.shared else { return }
+            link = try await shared.link(ref.id)
+            if try await shared.refresh(ref.id) { detail = try await book.detail(ref.id) }
+        }
         catch is CancellationError {}
         catch { problem = words(error) }
+    }
+    /// Friends change things too. Only while the group is on the screen, and quiet when there is no connection.
+    private func watch() async {
+        while phase == .active, ref.place == .shared, let shared = model.shared {
+            if (try? await shared.refresh(ref.id)) == true { detail = try? await shared.detail(ref.id) }
+            do { try await Task.sleep(for: .seconds(20)) } catch { return }
+        }
     }
     private func act(_ what: @escaping (any Book) async throws -> Void) { act(what) { await load(); await model.reload() } }
     private func act(_ what: @escaping (any Book) async throws -> Void, then: @escaping () async -> Void) {
@@ -305,11 +368,12 @@ struct Tick: View {
 /// A photo that belongs to a bill.
 struct BillPhoto: View {
     let book: any Book
+    let trip: Int
     let id: Int
     @State private var image: UIImage?
     var body: some View {
         Group { if let image { Image(uiImage: image).resizable().scaledToFill() } else { Theme.line2 } }
-            .task { if let data = try? await book.photo(id) { image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 600, height: 800)) } }
+            .task { if let data = try? await book.photo(id, trip: trip) { image = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 600, height: 800)) } }
     }
 }
 
@@ -345,7 +409,7 @@ struct BillSheet: View {
             }
             if !bill.photos.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) { ForEach(bill.photos, id: \.self) { BillPhoto(book: book, id: $0).frame(width: 150, height: 200).clipShape(RoundedRectangle(cornerRadius: 14)) } }
+                    HStack(spacing: 10) { ForEach(bill.photos, id: \.self) { BillPhoto(book: book, trip: detail.trip.id, id: $0).frame(width: 150, height: 200).clipShape(RoundedRectangle(cornerRadius: 14)) } }
                 }.padding(.top, 6)
             }
         } bottom: {
@@ -408,7 +472,7 @@ struct PeopleView: View {
                     }
                 }
             }
-            if ref.place == .phone {
+            if ref.place != .server {
                 HStack(spacing: 10) {
                     TextField(t("Add person", "เพิ่มคน", "Legg til person"), text: $name).input().onSubmit(add)
                     Button(t("Add", "เพิ่ม", "Legg til"), action: add).buttonStyle(Press(wide: false)).disabled(clean.isEmpty)
@@ -422,7 +486,7 @@ struct PeopleView: View {
         let n = clean
         guard !n.isEmpty else { return }
         name = ""
-        change { _ in try await model.phone?.add(member: n, trip: ref.id) }
+        change { try await $0.add(member: n, trip: ref.id) }
     }
     private func change(_ what: @escaping (any Book) async throws -> Void) {
         guard let book = model.book(ref.place) else { return }

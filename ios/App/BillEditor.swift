@@ -62,7 +62,7 @@ struct BillEditor: View {
         .onChange(of: picked) { load(picked) }
         .fullScreenCover(isPresented: $camera) { DocumentCamera { read($0) }.ignoresSafeArea() }
         .sheet(isPresented: $paywall) { PaywallView() }
-        .fullScreenCover(item: $comparing) { CompareView(book: book, draft: $draft, id: $0.item) }
+        .fullScreenCover(item: $comparing) { CompareView(book: book, trip: detail.trip.id, draft: $draft, id: $0.item) }
         .onAppear {
             #if targetEnvironment(simulator)
             if ProcessInfo.processInfo.environment["DEMO"] == "scan", step == .photo { read([demoReceipt()]) }
@@ -178,7 +178,7 @@ struct BillEditor: View {
             HStack(spacing: 12) {
                 Group {
                     if let data = draft.newPhotos.first { if let image = UIImage(data: data) { Image(uiImage: image).resizable().scaledToFill() } }
-                    else if let id = draft.keptPhotos.first { BillPhoto(book: book, id: id) }
+                    else if let id = draft.keptPhotos.first { BillPhoto(book: book, trip: detail.trip.id, id: id) }
                 }.frame(width: 52, height: 64).clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(t("Compare with the photo", "เทียบกับรูป", "Sammenlign med bildet")).font(.display(17))
@@ -289,7 +289,7 @@ struct BillEditor: View {
                 Labeled(label: t("Photos", "รูป", "Bilder")) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
-                            ForEach(draft.keptPhotos, id: \.self) { id in thumb(BillPhoto(book: book, id: id)) { draft.keptPhotos.removeAll { $0 == id } } }
+                            ForEach(draft.keptPhotos, id: \.self) { id in thumb(BillPhoto(book: book, trip: detail.trip.id, id: id)) { draft.keptPhotos.removeAll { $0 == id } } }
                             ForEach(Array(draft.newPhotos.enumerated()), id: \.element) { i, data in
                                 thumb(Group { if let image = UIImage(data: data) { Image(uiImage: image).resizable().scaledToFill() } }) { draft.newPhotos.remove(at: i) }
                             }
@@ -443,7 +443,7 @@ struct Spinner: View {
     }
 }
 
-private extension UIImage {
+extension UIImage {
     /// Upright and small enough to store, large enough to read.
     func receiptPhoto(longest: CGFloat = 2400, quality: CGFloat = 0.8) -> Data? {
         let scale = min(1, longest / max(size.width * self.scale, size.height * self.scale))

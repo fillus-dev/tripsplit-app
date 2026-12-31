@@ -1,28 +1,8 @@
 import Foundation
 import Observation
-import Security
 import StoreKit
 import TripSplitCore
-
-/// A small secret or counter that survives deleting the app.
-enum Keychain {
-    private static func query(_ name: String) -> [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: "FillSplit", kSecAttrAccount: name]
-    }
-    static func read(_ name: String) -> Data? {
-        var q = query(name), out: AnyObject?
-        q[kSecReturnData] = true
-        return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess ? out as? Data : nil
-    }
-    static func write(_ name: String, _ data: Data?) {
-        SecItemDelete(query(name) as CFDictionary)
-        guard let data else { return }
-        var q = query(name)
-        q[kSecValueData] = data
-        q[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(q as CFDictionary, nil)
-    }
-}
+import UIKit
 
 /// The monthly subscription, and the free readings for everyone else.
 @MainActor @Observable final class Membership {
@@ -56,14 +36,17 @@ enum Keychain {
     }
 }
 
-enum Place: String, Hashable, Codable { case phone, server }
+/// On this phone, encrypted for friends, or on a server of your own.
+enum Place: String, Hashable, Codable { case phone, shared, server }
 struct GroupRef: Hashable, Identifiable { let place: Place; let id: Int }
 
 @MainActor @Observable final class AppModel {
     let membership = Membership()
     private(set) var phone: LocalBook?
+    private(set) var shared: SharedBook?
     private(set) var server: ServerBook?
     private(set) var phoneTrips: [TripSummary] = []
+    private(set) var sharedTrips: [TripSummary] = []
     private(set) var serverTrips: [TripSummary] = []
     /// What the readings have learned from corrections.
     private(set) var memory = ReadingMemory()
@@ -71,13 +54,25 @@ struct GroupRef: Hashable, Identifiable { let place: Place; let id: Int }
     var problem: String?
     /// An invitation that waits for a login.
     var invite: String?
+    /// The secret of a link that was opened, until somebody has joined or closed it.
+    var joining: String?
+    /// A group to open, after a tap on a notification.
+    var opening: GroupRef?
+    /// Goes up when a notification says that there is something new.
+    private(set) var news = 0
+    private(set) var notifications = Notifications()
 
     init() {
-        let demo = ProcessInfo.processInfo.environment["DEMO"] != nil
+        let env = ProcessInfo.processInfo.environment, demo = env["DEMO"] != nil
         let folder = demo ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
                           : URL.applicationSupportDirectory.appendingPathComponent("Groups")
         do { phone = try LocalBook(folder: folder) }
         catch { problem = t("Your groups on this phone could not be read. Nothing has been deleted.", "อ่านกลุ่มในเครื่องนี้ไม่ได้ ข้อมูลยังไม่ถูกลบ", "Gruppene på denne telefonen kunne ikke leses. Ingenting er slettet.") }
+        // Pictures and walks through the app use a relay of their own, and no keychain.
+        if let relay = demo ? env["RELAY"].flatMap(URL.init(string:)) : URL(string: "https://split.fillus.no") {
+            let store: any RoomStore = demo ? DemoRooms() : KeychainRooms()
+            shared = try? SharedBook(relay: relay, folder: folder.appendingPathComponent("Shared"), store: store) { UIImage(data: $0)?.receiptPhoto(longest: 1500, quality: 0.6) ?? $0 }
+        }
         memoryFile = folder.appendingPathComponent("learned.json")
         if let data = memoryFile.flatMap({ try? Data(contentsOf: $0) }), let old = try? JSONDecoder().decode(ReadingMemory.self, from: data) { memory = old }
         if !demo, let text = UserDefaults.standard.string(forKey: "server"), let url = URL(string: text), let key = Keychain.read("login") {
@@ -96,14 +91,57 @@ struct GroupRef: Hashable, Identifiable { let place: Place; let id: Int }
         if let memoryFile { try? JSONEncoder().encode(m).write(to: memoryFile, options: .atomic) }
     }
 
-    func book(_ place: Place) -> (any Book)? { place == .phone ? phone : server }
+    func book(_ place: Place) -> (any Book)? { switch place { case .phone: phone; case .shared: shared; case .server: server } }
 
     func reload() async {
         do { if let phone { phoneTrips = try await phone.trips() } } catch { problem = words(error) }
+        if let shared {
+            await shared.findRooms()
+            sharedTrips = await shared.trips()   // what this phone has, before the newest arrives
+            await shared.refreshAll()
+            sharedTrips = await shared.trips()
+            if !sharedTrips.isEmpty { await notifications.start(asking: false) }
+        }
         guard let server else { serverTrips = []; return }
         do { serverTrips = try await server.trips() }
         catch is CancellationError {}
         catch { problem = words(error) }
+    }
+
+    // MARK: Groups shared with friends
+
+    /// Moves a group of this phone to friends. Gives its new place.
+    func share(_ trip: Int) async throws -> GroupRef {
+        guard let phone, let shared else { throw BookError("no_connection") }
+        let id = try await shared.share(phone.stored(trip), me: LocalBook.owner) { try await phone.photo($0, trip: trip) }
+        try await phone.deleteTrip(trip)
+        await joined()
+        return GroupRef(place: .shared, id: id)
+    }
+    /// After the first shared group, the phone asks whether notifications are welcome.
+    func joined() async {
+        if let shared { sharedTrips = await shared.trips() }
+        phoneTrips = await phone?.trips() ?? phoneTrips
+        await notifications.start(asking: true)
+    }
+    /// Apple has given this phone an address for notifications, or the choices have changed.
+    func register(token: String? = nil) async {
+        if let token { notifications.token = token }
+        await shared?.notify(notifications.device)
+    }
+    func arrived() { news += 1 }
+    /// A link from a friend. False when it is something else.
+    func open(_ url: URL) -> Bool {
+        guard let secret = RoomKeys.secret(in: url.absoluteString) else { return false }
+        Task {
+            await shared?.findRooms()
+            if let room = RoomKeys(secret: secret)?.room, let id = await shared?.trip(room: room) { opening = GroupRef(place: .shared, id: id) } else { joining = secret }
+        }
+        return true
+    }
+    func open(room: String) async {
+        await shared?.findRooms()
+        if let id = await shared?.trip(room: room) { opening = GroupRef(place: .shared, id: id) }
     }
 
     func use(_ book: ServerBook?) {

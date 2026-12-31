@@ -36,14 +36,18 @@ struct PaywallView: View {
 }
 
 struct SettingsView: View {
-    enum Sheet: String, Identifiable { case paywall, login, delete, forget; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case paywall, login, delete, forget, notifications; var id: String { rawValue } }
     @Environment(AppModel.self) private var model
     @State private var manage = false
     @State private var sheet: Sheet?
     var body: some View {
         SheetPage(title: t("Settings", "ตั้งค่า", "Innstillinger")) {
             readings
-            Heading(text: t("Share with friends", "แชร์กับเพื่อน", "Del med venner"))
+            if model.shared != nil {
+                Heading(text: t("Shared with friends", "แชร์กับเพื่อน", "Delt med venner"))
+                Button { sheet = .notifications } label: { Line(title: t("Notifications", "การแจ้งเตือน", "Varsler"), sub: t("Bills, payments and reminders", "บิล การโอน และการเตือน", "Regninger, betalinger og påminnelser")) { Tile(icon: "bell.fill") } end: { Chevron() } }.buttonStyle(RowButtonStyle()).card()
+            }
+            Heading(text: t("Your own server", "เซิร์ฟเวอร์ของคุณเอง", "Din egen server"))
             VStack(spacing: 0) {
                 if let s = model.server {
                     Line(title: s.address.host() ?? "", sub: t("Connected", "เชื่อมต่อแล้ว", "Tilkoblet")) { Tile(icon: "checkmark", color: Theme.get) } end: {}
@@ -53,7 +57,7 @@ struct SettingsView: View {
                     Button { sheet = .delete } label: { Line(title: t("Delete account", "ลบบัญชี", "Slett konto")) { Tile(icon: "trash", color: Theme.owe) } end: { Chevron() } }
                 } else {
                     Button { sheet = .login } label: {
-                        Line(title: t("Connect to a server", "ต่อเซิร์ฟเวอร์", "Koble til en server"), sub: t("Optional. Then you all see the same bills.", "ไม่บังคับ ต่อแล้วทุกคนเห็นบิลเดียวกัน", "Valgfritt. Da ser alle de samme regningene.")) { Tile(icon: "link") } end: { Chevron() }
+                        Line(title: t("Connect to a server", "ต่อเซิร์ฟเวอร์", "Koble til en server"), sub: t("Only for those who run TripSplit themselves", "สำหรับคนที่เปิดเซิร์ฟเวอร์ TripSplit เอง", "Bare for dem som kjører TripSplit selv")) { Tile(icon: "link") } end: { Chevron() }
                     }
                 }
             }.buttonStyle(RowButtonStyle()).card()
@@ -79,6 +83,7 @@ struct SettingsView: View {
         .sheet(item: $sheet) { s in
             switch s {
             case .paywall: PaywallView()
+            case .notifications: NotificationsView()
             case .login: LoginView()
             case .delete: DeleteAccountView()
             case .forget:

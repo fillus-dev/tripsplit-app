@@ -2,23 +2,24 @@ import SwiftUI
 import TripSplitCore
 
 @main struct TripSplitApp: App {
-    @State private var model = AppModel()
+    @UIApplicationDelegateAdaptor private var delegate: Delegate
     @AppStorage(Words.setting) private var language = ""
     var body: some Scene {
         WindowGroup {
             GroupsView().id(language)  // everything is drawn again in the new language
-                .environment(model).tint(Theme.brand)
+                .environment(delegate.model).tint(Theme.brand)
         }
     }
 }
 
 struct GroupsView: View {
-    enum Sheet: String, Identifiable { case new, settings, paywall; var id: String { rawValue } }
+    enum Sheet: String, Identifiable { case new, settings, paywall, join; var id: String { rawValue } }
+    struct Link: Identifiable { let id: String }
     @Environment(AppModel.self) private var model
     @State private var path: [GroupRef] = []
     @State private var sheet: Sheet?
 
-    private var trips: [TripSummary] { model.phoneTrips + model.serverTrips }
+    private var trips: [TripSummary] { model.phoneTrips + model.sharedTrips + model.serverTrips }
 
     var body: some View {
         @Bindable var model = model
@@ -30,15 +31,23 @@ struct GroupsView: View {
             }
             .refreshable { await model.reload() }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: GroupRef.self) { GroupView(ref: $0) }
+            .navigationDestination(for: GroupRef.self) { GroupView(ref: $0).id($0) }
             .problem($model.problem)
             .sheet(item: $sheet) { s in
                 switch s {
                 case .new: GroupEditor { path = [$0] }
                 case .settings: SettingsView()
                 case .paywall: PaywallView()
+                case .join: JoinView { path = [$0] }
                 }
             }
+            .sheet(item: Binding(get: { model.joining.map(Link.init) }, set: { if $0 == nil { model.joining = nil } })) { link in JoinView(secret: link.id) { path = [$0] } }
+            .onOpenURL { url in
+                sheet = nil
+                if !model.open(url) { model.problem = t("That is not an invitation link", "นี่ไม่ใช่ลิงก์เชิญ", "Det er ikke en invitasjonslenke") }
+            }
+            .onChange(of: model.opening, initial: true) { if let ref = model.opening { sheet = nil; path = [ref]; model.opening = nil } }
+            .onChange(of: model.news) { Task { await model.reload() } }
         }
         .task {
             await demo()
@@ -59,7 +68,11 @@ struct GroupsView: View {
                 promise("arrow.left.arrow.right", TripSplitCore.Category.transport.color, t("See who pays whom", "ดูว่าใครโอนให้ใคร", "Se hvem som betaler hvem"))
             }.card(18)
             Button { sheet = .new } label: { Label(t("Make a group", "สร้างกลุ่ม", "Lag en gruppe"), systemImage: "plus") }.buttonStyle(.main)
+            joinButton
         }
+    }
+    @ViewBuilder private var joinButton: some View {
+        if model.shared != nil { Button { sheet = .join } label: { Label(t("Join with a link", "เข้ากลุ่มด้วยลิงก์", "Bli med via lenke"), systemImage: "link") }.buttonStyle(.ghost) }
     }
     private func promise(_ icon: String, _ color: Color, _ text: String) -> some View {
         HStack(spacing: 14) { Tile(icon: icon, color: color); Text(text).font(.body.weight(.medium)) }
@@ -73,9 +86,11 @@ struct GroupsView: View {
         if let main = sums.first { StatusCard(net: main.value, currency: main.key, label: t("Across all your groups", "รวมทุกกลุ่ม", "I alle gruppene dine")) }
         let others = sums.dropFirst().filter { $0.value != 0 }
         if !others.isEmpty { Text(others.map { signed($0.value, $0.key) }.joined(separator: "   ")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink2).padding(.horizontal, 4) }
-        section(model.server == nil ? t("My groups", "กลุ่มของฉัน", "Mine grupper") : t("On this phone", "ในเครื่องนี้", "På denne telefonen"), .phone, model.phoneTrips)
-        section(t("Shared with friends", "แชร์กับเพื่อน", "Delt med venner"), .server, model.serverTrips)
+        section(model.server == nil && model.sharedTrips.isEmpty ? t("My groups", "กลุ่มของฉัน", "Mine grupper") : t("On this phone", "ในเครื่องนี้", "På denne telefonen"), .phone, model.phoneTrips)
+        section(t("Shared with friends", "แชร์กับเพื่อน", "Delt med venner"), .shared, model.sharedTrips)
+        section(t("On your server", "บนเซิร์ฟเวอร์ของคุณ", "På serveren din"), .server, model.serverTrips)
         Button { sheet = .new } label: { Label(t("New group", "กลุ่มใหม่", "Ny gruppe"), systemImage: "plus") }.buttonStyle(.ghost).padding(.top, 4)
+        joinButton
     }
 
     @ViewBuilder private func section(_ title: String, _ place: Place, _ trips: [TripSummary]) -> some View {
@@ -127,7 +142,7 @@ struct GroupsView: View {
             try await book.save(e, in: d)
             switch screen {
             case "groups": break
-            case "paywall", "settings", "new": sheet = Sheet(rawValue: screen)
+            case "paywall", "settings", "new", "join": sheet = Sheet(rawValue: screen)
             default: path = [GroupRef(place: .phone, id: id)]
             }
         } catch { model.problem = words(error) }
@@ -144,7 +159,7 @@ struct GroupEditor: View {
     @State private var names = ["", ""]
     /// -1 is the name of the group, then the people.
     @FocusState private var typing: Int?
-    @State private var shared = false
+    @State private var to = Place.phone
     @State private var busy = false
     @State private var problem: String?
 
@@ -153,21 +168,22 @@ struct GroupEditor: View {
         if let trip = detail?.trip { _draft = State(initialValue: TripDraft(name: trip.name, emoji: trip.emoji ?? "👥", currency: trip.currency, kind: trip.kind ?? .group)) }
     }
 
-    private var ready: Bool { !busy && !clean(draft.name).isEmpty && (detail != nil || shared || !clean(names[0]).isEmpty) }
+    private var ready: Bool { !busy && !clean(draft.name).isEmpty && (detail != nil || to == .server || !clean(names[0]).isEmpty) }
 
     var body: some View {
         SheetPage(title: detail == nil ? t("New group", "กลุ่มใหม่", "Ny gruppe") : t("Edit group", "แก้ไขกลุ่ม", "Rediger gruppe")) {
             HStack(spacing: 8) { ForEach(Kind.allCases, id: \.self, content: kind) }
-            Labeled(label: t("Name of the group", "ชื่อกลุ่ม", "Navn på gruppen")) { TextField(t("Lofoten 2027", "ทริปเชียงใหม่", "Lofoten 2027"), text: $draft.name).submitLabel(.next).focused($typing, equals: -1).onSubmit { typing = detail == nil && !shared ? 0 : nil }.input() }
+            Labeled(label: t("Name of the group", "ชื่อกลุ่ม", "Navn på gruppen")) { TextField(t("Lofoten 2027", "ทริปเชียงใหม่", "Lofoten 2027"), text: $draft.name).submitLabel(.next).focused($typing, equals: -1).onSubmit { typing = detail == nil && to != .server ? 0 : nil }.input() }
             if detail?.bills.isEmpty ?? true { Labeled(label: t("Currency", "สกุลเงิน", "Valuta")) { CurrencyField(currency: $draft.currency) } }
             if detail == nil {
-                if model.server != nil {
+                if model.shared != nil || model.server != nil {
                     Labeled(label: t("Who can see it", "ใครเห็นกลุ่มนี้", "Hvem kan se den")) {
-                        Segments(options: [(false, t("Only this phone", "เฉพาะเครื่องนี้", "Bare denne telefonen")), (true, t("Shared with friends", "แชร์กับเพื่อน", "Delt med venner"))], chosen: $shared)
+                        Segments(options: places, chosen: $to)
                     }
-                    if shared { Note(text: t("Shared groups live on your server. You invite people with a link.", "กลุ่มที่แชร์อยู่บนเซิร์ฟเวอร์ของคุณ ชวนเพื่อนด้วยลิงก์", "Delte grupper ligger på serveren din. Du inviterer med en lenke."), icon: "link", info: true) }
+                    if to == .shared { Note(text: t("You get a link to send. Everything is encrypted, and only those with the link can read it.", "คุณจะได้ลิงก์ไว้ส่งให้เพื่อน ข้อมูลเข้ารหัสทั้งหมด อ่านได้เฉพาะคนที่มีลิงก์", "Du får en lenke å sende. Alt er kryptert, og bare de med lenken kan lese det."), icon: "lock.fill", info: true) }
+                    if to == .server { Note(text: t("Shared groups live on your server. You invite people with a link.", "กลุ่มที่แชร์อยู่บนเซิร์ฟเวอร์ของคุณ ชวนเพื่อนด้วยลิงก์", "Delte grupper ligger på serveren din. Du inviterer med en lenke."), icon: "link", info: true) }
                 }
-                if !shared {
+                if to != .server {
                     Labeled(label: t("People", "คนในกลุ่ม", "Personer")) {
                         ForEach(names.indices, id: \.self) { i in
                             HStack(spacing: 10) {
@@ -186,6 +202,12 @@ struct GroupEditor: View {
         .problem($problem)
     }
 
+    private var places: [(Place, String)] {
+        var all: [(Place, String)] = [(.phone, t("Only this phone", "เฉพาะเครื่องนี้", "Bare denne telefonen"))]
+        if model.shared != nil { all.append((.shared, t("Shared with friends", "แชร์กับเพื่อน", "Delt med venner"))) }
+        if model.server != nil { all.append((.server, t("On your server", "บนเซิร์ฟเวอร์ของคุณ", "På serveren din"))) }
+        return all
+    }
     private func kind(_ k: Kind) -> some View {
         let on = draft.kind == k
         return Button { draft.kind = k; draft.emoji = k.emoji } label: {
@@ -201,11 +223,18 @@ struct GroupEditor: View {
         Task {
             defer { busy = false }
             do {
-                let to: Place = detail != nil ? place : shared ? .server : .phone
+                let to = detail != nil ? place : self.to, people = names.map(clean).filter { !$0.isEmpty }
                 guard let book = model.book(to) else { return }
                 draft.name = clean(draft.name)
+                if detail == nil, to == .shared, let shared = model.shared {
+                    let id = try await shared.create(draft, names: people)
+                    dismiss()
+                    done(GroupRef(place: to, id: id))
+                    await model.joined()
+                    return
+                }
                 let id = try await book.save(draft, trip: detail?.trip.id)
-                if detail == nil, to == .phone, let phone = model.phone { for n in names.map(clean) where !n.isEmpty { try await phone.add(member: n, trip: id) } }
+                if detail == nil, to == .phone { for n in people { try await book.add(member: n, trip: id) } }
                 await model.reload()
                 dismiss()
                 done(GroupRef(place: to, id: id))

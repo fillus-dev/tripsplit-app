@@ -1,77 +1,6 @@
 import Foundation
 import TripSplitCore
 
-/// The language of the app: the one chosen in Settings, or else the first language of the phone that the app has.
-/// English, Thai and Norwegian are in the code. The others are in Languages, one file each.
-enum Words {
-    static let names = [("en", "English"), ("no", "Norsk"), ("sv", "Svenska"), ("da", "Dansk"), ("de", "Deutsch"), ("fr", "Français"),
-                        ("es", "Español"), ("pt", "Português"), ("th", "ไทย"), ("ja", "日本語"), ("zh", "简体中文")]
-    static let setting = "language"
-
-    /// Nil follows the phone.
-    static var chosen: String? = UserDefaults.standard.string(forKey: setting) {
-        didSet {
-            language = chosen ?? phone
-            table = load(language)
-            UserDefaults.standard.set(chosen, forKey: setting)
-        }
-    }
-    private(set) static var language = chosen ?? phone
-    fileprivate static var table = load(language)
-
-    private static var phone: String {
-        for l in Locale.preferredLanguages {
-            if l.hasPrefix("nb") || l.hasPrefix("nn") { return "no" }
-            if l.hasPrefix("zh-Hant") { continue }  // other letters than the ones we have
-            if let own = names.first(where: { l == $0.0 || l.hasPrefix($0.0 + "-") }) { return own.0 }
-        }
-        return "en"
-    }
-    private static func load(_ language: String) -> [String: String] {
-        guard let url = Bundle.main.url(forResource: language, withExtension: "json"), let data = try? Data(contentsOf: url) else { return [:] }
-        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
-    }
-    static var locale: Locale {
-        Locale(identifier: ["en": "en_GB", "no": "nb_NO", "pt": "pt_BR", "zh": "zh_Hans"][language] ?? language)
-    }
-}
-
-/// An English text that remembers where its blanks are, so that it can be looked up: "%@ paid", "Step %lld of %lld".
-struct Phrase: ExpressibleByStringInterpolation {
-    var key = "", english = "", blanks: [String] = []
-    init(stringLiteral value: String) { key = value; english = value }
-    init(stringInterpolation parts: Parts) { self = parts.phrase }
-
-    struct Parts: StringInterpolationProtocol {
-        var phrase = Phrase(stringLiteral: "")
-        init(literalCapacity: Int, interpolationCount: Int) {}
-        mutating func appendLiteral(_ text: String) { phrase.key += text; phrase.english += text }
-        mutating func appendInterpolation(_ number: Int) { fill("%lld", "\(number)") }
-        mutating func appendInterpolation(_ text: String) { fill("%@", text) }
-        private mutating func fill(_ blank: String, _ text: String) { phrase.key += blank; phrase.english += text; phrase.blanks.append(text) }
-    }
-
-    /// The translation with the blanks filled in, in the same order.
-    func filled(_ translation: String) -> String {
-        var rest = translation[...], out = ""
-        for b in blanks {
-            guard let spot = [rest.range(of: "%@"), rest.range(of: "%lld")].compactMap({ $0 }).min(by: { $0.lowerBound < $1.lowerBound }) else { return english }
-            out += rest[..<spot.lowerBound] + b
-            rest = rest[spot.upperBound...]
-        }
-        return out + rest
-    }
-}
-
-func t(_ en: Phrase, _ th: String, _ no: String) -> String {
-    switch Words.language {
-    case "en": en.english
-    case "th": th
-    case "no": no
-    default: Words.table[en.key].map(en.filled) ?? en.english
-    }
-}
-
 func words(_ error: Error, currency: String = "") -> String {
     if let p = error as? BillDraft.Problem {
         switch p {
@@ -92,6 +21,14 @@ func words(_ error: Error, currency: String = "") -> String {
     case "not_tripsplit": return t("There is no TripSplit server at this address", "ที่อยู่นี้ไม่ใช่เซิร์ฟเวอร์ TripSplit", "Det er ingen TripSplit-server på denne adressen")
     case "bad_login": return t("Wrong phone number or PIN", "เบอร์หรือ PIN ไม่ถูกต้อง", "Feil telefonnummer eller PIN")
     case "not_logged_in": return t("Log in again", "กรุณาเข้าสู่ระบบใหม่", "Logg inn på nytt")
+    case "no_connection": return t("No connection. Try again when you are online.", "ไม่มีอินเทอร์เน็ต ลองใหม่เมื่อออนไลน์", "Ingen forbindelse. Prøv igjen når du er på nett.")
+    case "room_gone", "room_unknown", "wrong_pass", "wrong_key": return t("This group has been deleted, or its link has been changed. Ask a friend for the new link.", "กลุ่มนี้ถูกลบ หรือเปลี่ยนลิงก์แล้ว ขอลิงก์ใหม่จากเพื่อน", "Gruppen er slettet, eller lenken er endret. Be en venn om den nye lenken.")
+    case "changed": return t("Somebody else changed the group at the same time. Try again.", "มีคนอื่นแก้กลุ่มพร้อมกัน ลองอีกครั้ง", "Noen andre endret gruppen samtidig. Prøv igjen.")
+    case "too_large": return t("That is too large to share", "ใหญ่เกินกว่าจะแชร์ได้", "Dette er for stort til å deles")
+    case "too_many_photos": return t("This group cannot hold more photos", "กลุ่มนี้เก็บรูปเพิ่มไม่ได้แล้ว", "Gruppen har ikke plass til flere bilder")
+    case "too_many": return t("Too many tries. Wait a minute.", "ลองถี่เกินไป รอสักนาที", "For mange forsøk. Vent et minutt.")
+    case "newer_app": return t("This group was made with a newer FillSplit. Update the app to open it.", "กลุ่มนี้สร้างจาก FillSplit รุ่นใหม่กว่า อัปเดตแอปก่อน", "Gruppen er laget med en nyere FillSplit. Oppdater appen for å åpne den.")
+    case "member_uses_group": return t("This person uses the group on their own phone", "คนนี้เปิดกลุ่มในมือถือตัวเองอยู่", "Personen bruker gruppen på sin egen telefon")
     case "member_has_bills": return t("This person is part of a bill or a payment", "คนนี้ยังอยู่ในบิลหรือรายการจ่ายเงิน", "Personen er med i en regning eller betaling")
     case "owner_cannot_leave": return t("You cannot remove yourself", "ลบตัวเองไม่ได้", "Du kan ikke fjerne deg selv")
     case "items_unclaimed": return t("Some items have not been picked yet", "ยังมีรายการที่ไม่มีใครเลือก", "Noen varer er ikke valgt ennå")

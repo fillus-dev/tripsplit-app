@@ -25,15 +25,18 @@ jobs:
   test:
     name: Test the core, with Apple's text recognition
     if: github.event_name == 'pull_request' || inputs.core || inputs.all
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - run: python3 ios/check-languages.py
-      - run: swift test --package-path ios/Core
+      - name: Test the core, and sharing through a relay on this Mac
+        run: |
+          node relay/dev.mjs 4400 & sleep 2
+          RELAY=http://127.0.0.1:4400 swift test --package-path ios/Core
   pictures:
     if: inputs.screens || inputs.all
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -89,7 +92,7 @@ jobs:
   walk:
     name: Use the app like a person
     if: inputs.walk || inputs.all
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     defaults:
       run:
@@ -102,6 +105,7 @@ jobs:
         run: |
           id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
           only=(); if [ "$WALK" != all ]; then for w in $WALK; do only+=("-only-testing:Walk/WalkTests/$w"); done; fi
+          SAMPLE=1 node ../relay/dev.mjs 4400 &
           set -o pipefail
           xcodebuild test -project FillSplit.xcodeproj -scheme FillSplit -derivedDataPath build/dd -resultBundlePath build/walk.xcresult \
             -destination "id=$id" ${only[@]+"${only[@]}"} CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual | grep -E "error:|Test Case|TEST|t = .*(Tap|Find)" || exit 1
@@ -112,7 +116,7 @@ jobs:
     # Waits for whatever was chosen above, and does not send when that failed.
     needs: [test, pictures, walk]
     if: inputs.testflight && !failure() && !cancelled()
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     defaults:
       run:
@@ -123,13 +127,19 @@ jobs:
       - name: Archive for a real iPhone
         # Not signed here: that would make a new development certificate on every new Mac, and Apple allows only a few.
         # The upload signs with Apple's cloud certificate.
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -o pipefail
           xcodebuild archive -project FillSplit.xcodeproj -scheme FillSplit -destination 'generic/platform=iOS' \
             -archivePath build/FillSplit.xcarchive CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             | grep -E "error:|ARCHIVE" || exit 1
           app=build/FillSplit.xcarchive/Products/Applications/FillSplit.app
-          codesign --force --sign - "$app"
+          # The upload keeps what the app asks for here: notifications, links to split.fillus.no and the keychain that both parts share.
+          for part in "$app/PlugIns/Push.appex:Push/Push.entitlements" "$app:FillSplit.entitlements"; do
+            sed -e "s/\$(AppIdentifierPrefix)/$TEAM_ID./" -e 's/>development</>production</' "${part#*:}" > "$RUNNER_TEMP/part.entitlements"
+            codesign --force --sign - --entitlements "$RUNNER_TEMP/part.entitlements" "${part%%:*}"
+          done
           for key in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion; do
             echo "$key $(plutil -extract $key raw "$app/Info.plist")"
           done

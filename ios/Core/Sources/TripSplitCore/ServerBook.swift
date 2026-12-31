@@ -113,7 +113,7 @@ public struct ServerBook: Book {
 
     // MARK: Book
 
-    public func me() async throws -> Int { try await account().id }
+    public func me(_ trip: Int) async throws -> Int { try await account().id }
     public func trips() async throws -> [TripSummary] {
         struct Answer: Decodable { var trips: [TripSummary] }
         return try await get("/api/trips", as: Answer.self).trips
@@ -146,8 +146,10 @@ public struct ServerBook: Book {
         if p.id > 0 { _ = try await send("PUT", "/api/plans/\(p.id)", body) } else { _ = try await send("POST", "/api/trips/\(trip)/plans", body) }
     }
     public func deletePlan(_ plan: Int, trip: Int) async throws { _ = try await send("DELETE", "/api/plans/\(plan)") }
+    /// People have accounts here, and come in with the link.
+    public func add(member name: String, trip: Int) async throws { throw BookError("not_allowed") }
     public func removeMember(_ member: Int, trip: Int) async throws { _ = try await send("DELETE", "/api/trips/\(trip)/members/\(member)") }
-    public func photo(_ id: Int) async throws -> Data { try await send("GET", "/api/photos/\(id)").0 }
+    public func photo(_ id: Int, trip: Int) async throws -> Data { try await send("GET", "/api/photos/\(id)").0 }
     public func rate(from: String, to: String) async throws -> Double {
         struct Answer: Decodable { var rate: Double }
         return try await get("/api/rate?from=\(from)&to=\(to)", as: Answer.self).rate
